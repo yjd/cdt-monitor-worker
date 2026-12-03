@@ -1,12 +1,12 @@
 {
-  "name": "cdt-monitor-worker-2",
+  "name": "cdt-monitor-worker",
   "version": "1.0.0",
   "description": "CDT-Monitor 阿里云 CDT 流量监控 Cloudflare Workers 版",
   "main": "src/index.ts",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "db:init": "wrangler d1 execute cdt_monitor_2 --local --file=./schema.sql",
+    "db:init": "wrangler d1 execute cdt_monitor --local --file=./schema.sql",
     "typecheck": "tsc --noEmit"
   },
   "cloudflare": {

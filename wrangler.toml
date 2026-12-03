@@ -1,4 +1,4 @@
-name = "cdt-monitor-worker-2"
+name = "cdt-monitor-worker"
 main = "src/index.ts"
 compatibility_date = "2026-08-01"
 compatibility_flags = ["nodejs_compat"]
@@ -14,7 +14,7 @@ run_worker_first = true
 # D1 数据库 — 不写 database_id 时 wrangler 自动创建/复用同名数据库（auto-provision）
 [[d1_databases]]
 binding = "DB"
-database_name = "cdt_monitor_2"
+database_name = "cdt_monitor"
 
 # 每分钟触发监控（对应原版 cron * * * * *）
 [triggers]

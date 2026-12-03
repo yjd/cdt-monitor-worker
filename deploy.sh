@@ -14,7 +14,7 @@ info()  { echo -e "${GREEN}✔${NC} $1"; }
 warn()  { echo -e "${YELLOW}⚠${NC} $1"; }
 err()   { echo -e "${RED}✘${NC} $1"; exit 1; }
 
-DB_NAME="cdt_monitor_2"
+DB_NAME="cdt_monitor"
 
 # ---------- 1. 登录检查 ----------
 echo -e "${BOLD}[1/3] 检查 Cloudflare 登录状态...${NC}"
@@ -39,6 +39,6 @@ echo
 echo -e "${GREEN}==============================================${NC}"
 echo -e "${GREEN} ✅ 部署完成！${NC}"
 echo -e "${GREEN}==============================================${NC}"
-echo "  面板地址: 见上方 deploy 输出的 https://cdt-monitor-worker-2.*.workers.dev"
+echo "  面板地址: 见上方 deploy 输出的 https://cdt-monitor-worker.*.workers.dev"
 echo "  首次访问会自动进入初始化向导（设置管理员密码 + 添加阿里云账号）"
 echo
