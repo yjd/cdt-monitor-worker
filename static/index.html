@@ -338,6 +338,119 @@
             animation: instanceBorderBlink 0.9s ease-in-out 5;
         }
 
+        /* 实例管理表格视图 */
+        .instance-table-wrap {
+            background: #ffffff;
+            border-radius: 20px;
+            border: 1px solid rgba(19, 28, 41, 0.08);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+            overflow-x: auto;
+        }
+
+        .instance-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+            text-align: left;
+        }
+
+        .instance-table thead th {
+            background: #f8fafc;
+            color: #64748b;
+            font-weight: 600;
+            font-size: 11px;
+            padding: 11px 12px;
+            border-bottom: 1px solid #e5e7eb;
+            white-space: nowrap;
+        }
+
+        .instance-table tbody tr.instance-summary-row {
+            border-bottom: 1px solid #f1f5f9;
+            transition: background-color 0.15s ease;
+        }
+
+        .instance-table tbody tr.instance-summary-row:hover {
+            background: #f9fafb;
+        }
+
+        .instance-table tbody tr.instance-summary-row td {
+            padding: 10px 12px;
+            color: #1c1c1e;
+            white-space: nowrap;
+            vertical-align: middle;
+        }
+
+        .instance-table tbody tr.instance-detail-row td {
+            padding: 12px 16px 16px 16px;
+            background: #f2f2f7;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .instance-expand-btn {
+            width: 28px;
+            height: 28px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            border: 1px solid rgba(19, 28, 41, 0.12);
+            background: #ffffff;
+            color: #4b5563;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .instance-expand-btn:hover {
+            background: #f3f4f6;
+            color: #111827;
+            border-color: rgba(19, 28, 41, 0.24);
+        }
+
+        .instance-expand-btn svg {
+            width: 14px;
+            height: 14px;
+            transition: transform 0.18s ease;
+        }
+
+        .instance-expand-btn.is-expanded {
+            background: #eef6f2;
+            border-color: rgba(16, 185, 129, 0.35);
+            color: #095843;
+        }
+
+        .instance-expand-btn.is-expanded svg {
+            transform: rotate(90deg);
+        }
+
+        .instance-sched-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 8px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .instance-sched-badge.is-on {
+            background: #ecfdf5;
+            color: #047857;
+            border: 1px solid #a7f3d0;
+        }
+
+        .instance-sched-badge.is-off {
+            background: #f3f4f6;
+            color: #6b7280;
+            border: 1px solid #e5e7eb;
+        }
+
+        .instance-remark-cell {
+            max-width: 160px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
         /* 实例管理弹窗顶部栏 */
         .modal-header-bar {
             display: flex;
@@ -423,7 +536,7 @@
             <div class="flex items-center" style="gap: 12px;">
                 <button v-if="isAdmin && initialized && !checkingLogin && !criticalError" @click="openInstanceModal()"
                     class="tap-effect px-4 py-2 rounded-full text-sm font-medium transition-all duration-300 bg-white text-[#1C1C1E] shadow-sm border border-gray-200 hover:bg-gray-50">
-                    添加实例
+                    实例管理
                 </button>
                 <button v-if="initialized && !checkingLogin && !criticalError" @click="toggleAdmin"
                     class="tap-effect px-5 py-2 rounded-full text-sm font-medium transition-all duration-300"
@@ -1241,7 +1354,7 @@
             class="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm p-4 md:p-6 outline-none"
             @click.self="closeInstanceModal">
             <div class="w-full flex flex-col rounded-[32px] overflow-hidden border border-gray-200"
-                style="max-width: 720px; max-height: 86vh; background-color: #F2F2F7; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.18);">
+                style="max-width: 1240px; max-height: 86vh; background-color: #F2F2F7; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.18);">
                 <!-- 顶部一行按钮导航 -->
                 <div class="modal-header-bar">
                     <div class="modal-header-title-group">
@@ -1259,17 +1372,100 @@
                         </button>
                         <button @click="closeInstanceModal"
                             class="tap-effect modal-nav-btn">
-                            取消
+                            关闭
                         </button>
                     </div>
                 </div>
 
                 <!-- 实例列表内容区 -->
-                <div id="instance-modal-body" class="flex-1 space-y-4" style="padding: 20px 24px; min-height: 0; overflow-y: auto;">
-                    <div v-for="(acc, idx) in config.Accounts" :key="acc.id || ('new-' + idx)"
-                        :id="'instance-card-' + (acc.id || ('new-' + idx))"
-                        :class="editingTargetId && acc.id === editingTargetId ? 'instance-card-highlight' : ''"
-                        class="p-5 bg-white rounded-[28px] border border-gray-100 relative transition-colors shadow-sm">
+                <div id="instance-modal-body" class="flex-1" style="padding: 20px 24px; min-height: 0; overflow-y: auto;">
+                    <div class="instance-table-wrap">
+                        <table class="instance-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 48px;">
+                                        <button v-if="config.Accounts && config.Accounts.length > 0"
+                                            type="button"
+                                            @click="toggleAllAccountsExpand"
+                                            :class="{ 'is-expanded': isAllAccountsExpanded }"
+                                            :title="isAllAccountsExpanded ? '收起所有实例' : '展开所有实例'"
+                                            class="instance-expand-btn">
+                                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 5l7 7-7 7M6 5l7 7-7 7" />
+                                            </svg>
+                                        </button>
+                                    </th>
+                                    <th>实例名称</th>
+                                    <th>Instance ID</th>
+                                    <th>Region ID</th>
+                                    <th>AccessKey ID</th>
+                                    <th>Max Traffic (GB)</th>
+                                    <th>站点类型</th>
+                                    <th>备注信息</th>
+                                    <th>定时开关机</th>
+                                    <th style="text-align: right;">
+                                        <button type="button"
+                                            @click="refreshInstanceTable"
+                                            :disabled="refreshingInstanceTable"
+                                            title="刷新实例列表"
+                                            class="instance-expand-btn"
+                                            style="width: auto; padding: 0 8px; gap: 4px; font-size: 11px; font-weight: 600;">
+                                            <svg :class="{ 'animate-spin': refreshingInstanceTable }" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="width: 13px; height: 13px;">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                    d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                            </svg>
+                                            <span>{{ refreshingInstanceTable ? '刷新中' : '刷新' }}</span>
+                                        </button>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-if="!config.Accounts || config.Accounts.length === 0">
+                                    <td colspan="10" style="padding: 32px; text-align: center; color: #9ca3af;">
+                                        暂无实例配置，请点击右上角「添加实例」
+                                    </td>
+                                </tr>
+                                <template v-for="(acc, idx) in config.Accounts" :key="acc.id || ('new-' + idx)">
+                                    <tr class="instance-summary-row">
+                                        <td>
+                                            <button type="button"
+                                                @click="toggleAccountExpand(acc, idx)"
+                                                :class="{ 'is-expanded': isAccountExpanded(acc, idx) }"
+                                                :title="isAccountExpanded(acc, idx) ? '收起详情' : '展开编辑'"
+                                                class="instance-expand-btn">
+                                                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 5l7 7-7 7" />
+                                                </svg>
+                                            </button>
+                                        </td>
+                                        <td style="font-weight: 700; color: #1c1c1e;">实例 {{ idx + 1 }}</td>
+                                        <td style="font-family: monospace; color: #374151;">{{ acc.instanceId || '-' }}</td>
+                                        <td :title="acc.regionId || ''" style="color: #4b5563;">{{ getRegionName(acc.regionId) }}</td>
+                                        <td style="font-family: monospace; color: #4b5563;">{{ maskAccessKey(acc.AccessKeyId) }}</td>
+                                        <td style="font-weight: 600;">{{ acc.maxTraffic ?? '-' }}</td>
+                                        <td :style="{ color: acc.siteType === 'international' ? '#2563eb' : '#047857', fontWeight: 600 }">
+                                            {{ acc.siteType === 'international' ? '国际站 (USD $)' : '中国站 (CNY ¥)' }}
+                                        </td>
+                                        <td class="instance-remark-cell" :title="acc.remark || ''">{{ acc.remark || '-' }}</td>
+                                        <td>
+                                            <span class="instance-sched-badge"
+                                                :class="acc.schedule && acc.schedule.enabled ? 'is-on' : 'is-off'">
+                                                {{ formatScheduleSummary(acc.schedule) }}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <div class="flex items-center justify-end">
+                                                <button @click="removeAccount(idx)"
+                                                    class="instance-save-btn instance-remove-btn">移除</button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    <tr v-if="isAccountExpanded(acc, idx)" class="instance-detail-row">
+                                        <td colspan="10">
+                                            <div :id="'instance-card-' + (acc.id || ('new-' + idx))"
+                                                :class="editingTargetId && acc.id === editingTargetId ? 'instance-card-highlight' : ''"
+                                                style="max-width: 672px; width: 100%; margin: 0 auto;"
+                                                class="p-5 bg-white rounded-[28px] border border-gray-100 relative transition-colors shadow-sm">
                         <div class="absolute top-3 right-4 flex items-center gap-2">
                             <button @click="removeAccount(idx)"
                                 class="instance-save-btn instance-remove-btn">移除</button>
@@ -1375,6 +1571,12 @@
                                 </div>
                             </div>
                         </div>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </div>
@@ -1398,6 +1600,8 @@
                 const savingConfig = ref(false);
                 const showInstanceModal = ref(false);
                 const savingAccountMap = ref({});
+                const expandedAccountMap = ref({});
+                const refreshingInstanceTable = ref(false);
                 const editingTargetId = ref(null);
                 const toast = ref({ visible: false, message: '', type: 'success' });
                 let toastTimer = null;
@@ -2065,9 +2269,75 @@
                     } catch (e) { alert('发送请求失败'); } finally { testingWebhook.value = false; }
                 };
 
+                const refreshInstanceTable = async () => {
+                    if (refreshingInstanceTable.value) return;
+                    refreshingInstanceTable.value = true;
+                    try {
+                        await fetchConfig();
+                        showToast('实例列表已刷新', 'success', 3000);
+                    } catch (e) {
+                        showToast('刷新失败', 'error', 4000);
+                    } finally {
+                        refreshingInstanceTable.value = false;
+                    }
+                };
+
+                const getAccountRowKey = (acc, idx) => (acc && acc.id) ? ('id-' + acc.id) : ('idx-' + idx);
+
+                const isAccountExpanded = (acc, idx) => !!expandedAccountMap.value[getAccountRowKey(acc, idx)];
+
+                const toggleAccountExpand = (acc, idx) => {
+                    const key = getAccountRowKey(acc, idx);
+                    expandedAccountMap.value[key] = !expandedAccountMap.value[key];
+                };
+
+                const isAllAccountsExpanded = computed(() => {
+                    const list = config.value?.Accounts;
+                    if (!list || list.length === 0) return false;
+                    return list.every((acc, idx) => !!expandedAccountMap.value[getAccountRowKey(acc, idx)]);
+                });
+
+                const toggleAllAccountsExpand = () => {
+                    const list = config.value?.Accounts;
+                    if (!list || list.length === 0) return;
+                    if (isAllAccountsExpanded.value) {
+                        expandedAccountMap.value = {};
+                    } else {
+                        const next = {};
+                        list.forEach((acc, idx) => {
+                            next[getAccountRowKey(acc, idx)] = true;
+                        });
+                        expandedAccountMap.value = next;
+                    }
+                };
+
+                const maskAccessKey = (key) => {
+                    if (!key) return '-';
+                    const str = String(key);
+                    if (str.length > 12) return str.slice(0, 6) + '***' + str.slice(-6);
+                    if (str.length > 6) return str.slice(0, 3) + '***' + str.slice(-3);
+                    return str;
+                };
+
+                const formatScheduleSummary = (schedule) => {
+                    if (!schedule || !schedule.enabled) return '未开启';
+                    const parts = [];
+                    if (schedule.stopTime) parts.push(`${schedule.stopTime}关`);
+                    if (schedule.startTime) parts.push(`${schedule.startTime}开`);
+                    return parts.length > 0 ? `已开启 ${parts.join(' / ')}` : '已开启';
+                };
+
+                const getRegionName = (regionId) => {
+                    if (!regionId) return '-';
+                    const found = aliyunRegions.find(r => r.id === regionId);
+                    return found ? found.name : regionId;
+                };
+
                 const addAccount = async () => {
                     if (!config.value.Accounts) config.value.Accounts = [];
+                    const newIdx = config.value.Accounts.length;
                     config.value.Accounts.push({ AccessKeyId: '', AccessKeySecret: '', maxTraffic: 200, regionId: '', instanceId: '', remark: '', siteType: 'china', schedule: { enabled: false, startTime: '', stopTime: '' } });
+                    expandedAccountMap.value['idx-' + newIdx] = true;
                     await nextTick();
                     const bodyEl = document.getElementById('instance-modal-body');
                     if (bodyEl) bodyEl.scrollTo({ top: bodyEl.scrollHeight, behavior: 'smooth' });
@@ -2075,7 +2345,11 @@
 
                 const openInstanceModal = async (targetAccountId = null) => {
                     if (!config.value) await fetchConfig();
+                    expandedAccountMap.value = {};
                     editingTargetId.value = targetAccountId;
+                    if (targetAccountId) {
+                        expandedAccountMap.value['id-' + targetAccountId] = true;
+                    }
                     showInstanceModal.value = true;
                     document.body.style.overflow = 'hidden';
                     await nextTick();
@@ -2089,6 +2363,7 @@
 
                 const closeInstanceModal = () => {
                     showInstanceModal.value = false;
+                    expandedAccountMap.value = {};
                     editingTargetId.value = null;
                     regionSearchFocus.value = -1;
                     document.body.style.overflow = '';
@@ -2124,7 +2399,13 @@
                     }
                 };
 
-                const removeAccount = (index) => { if (confirm('确定移除该实例配置？（需点击“保存所有配置”生效）')) config.value.Accounts.splice(index, 1); };
+                const removeAccount = (index) => {
+                    const acc = config.value.Accounts[index];
+                    if (!acc) return;
+                    if (acc.id && !confirm('确定移除该实例配置？（需点击“保存所有配置”生效）')) return;
+                    delete expandedAccountMap.value[getAccountRowKey(acc, index)];
+                    config.value.Accounts.splice(index, 1);
+                };
 
                 const getInstanceStatusColor = (status) => {
                     const map = { 'Running': 'text-green-500', 'Stopped': 'text-red-500', 'Starting': 'text-yellow-500', 'Stopping': 'text-yellow-500' };
@@ -2148,7 +2429,7 @@
                     isOperatingMap, draggingCardId, dragOverCardId, dragArmedCardId,
                     armCardDrag, disarmCardDrag, onCardDragStart, onCardDragOver, onCardDragLeave, onCardDrop, onCardDragEnd,
                     toggleInstance,
-                    toggleAdmin, performLogin, saveConfig, savingConfig, showInstanceModal, openInstanceModal, closeInstanceModal, saveSingleAccount, savingAccountMap, editingTargetId, toast, hideToast, sendTestEmail, sendingEmail, addAccount, removeAccount, getInstanceStatusColor, performSetup, refreshSingle, fetchLogs,
+                    toggleAdmin, performLogin, saveConfig, savingConfig, showInstanceModal, openInstanceModal, closeInstanceModal, saveSingleAccount, savingAccountMap, expandedAccountMap, isAccountExpanded, toggleAccountExpand, isAllAccountsExpanded, toggleAllAccountsExpand, refreshingInstanceTable, refreshInstanceTable, maskAccessKey, formatScheduleSummary, getRegionName, editingTargetId, toast, hideToast, sendTestEmail, sendingEmail, addAccount, removeAccount, getInstanceStatusColor, performSetup, refreshSingle, fetchLogs,
                     currentLogTab, clearLogs, logAutoRefresh,
                     currentNotifyTab, testingTelegram, testingWebhook, sendTestTelegram, sendTestWebhook
                 };
