@@ -157,6 +157,7 @@ export async function sendMail(
 // ==================== Telegram ====================
 
 export async function sendTelegram(text: string, cfg: NotifyConfig, override?: any): Promise<true | string> {
+  if (!override && cfg['notify_tg_enabled'] !== '1') return true;
   const token = override?.token || cfg['notify_tg_token'] || '';
   const chatId = override?.chat_id || cfg['notify_tg_chat_id'] || '';
   const proxyType = override?.proxy_type || cfg['notify_tg_proxy_type'] || 'none';
@@ -327,7 +328,15 @@ export class Notifier {
   }
 
   /** 分发所有已启用的通知渠道 */
-  async dispatch(title: string, summary: string, details: any[], type: string, textMsg: string, accountId = ''): Promise<true | string> {
+  async dispatch(
+    title: string,
+    summary: string,
+    details: any[],
+    type: string,
+    textMsg: string,
+    accountId = '',
+    options?: { skipTelegram?: boolean },
+  ): Promise<true | string> {
     const errors: string[] = [];
     let attempt = 0;
     let success = 0;
@@ -342,7 +351,7 @@ export class Notifier {
     }
 
     // Telegram
-    if ((this.cfg['notify_tg_enabled'] ?? '0') === '1' && this.cfg['notify_tg_token'] && this.cfg['notify_tg_chat_id']) {
+    if (!options?.skipTelegram && this.cfg['notify_tg_enabled'] === '1' && this.cfg['notify_tg_token'] && this.cfg['notify_tg_chat_id']) {
       attempt++;
       const res = await sendTelegram(textMsg, this.cfg);
       if (res === true) success++;
@@ -382,7 +391,14 @@ export class Notifier {
     return this.dispatch(title, `您的实例已执行${actionType}操作`, details, 'info', textMsg, account.access_key_id);
   }
 
-  async sendTrafficWarning(accessKeyId: string, traffic: number, percentage: number, statusText: string, threshold: number): Promise<true | string> {
+  async sendTrafficWarning(
+    accessKeyId: string,
+    traffic: number,
+    percentage: number,
+    statusText: string,
+    threshold: number,
+    options?: { skipTelegram?: boolean },
+  ): Promise<true | string> {
     const title = '流量告警 - ' + statusText;
     const details = [
       { label: '账号 ID', value: String(accessKeyId).slice(0, 7) + '***' },
@@ -392,7 +408,7 @@ export class Notifier {
       { label: '当前状态', value: statusText },
     ];
     const textMsg = `【CDT Monitor】${title}\n账号 ID: ${String(accessKeyId).slice(0, 7)}***\n当前流量: ${traffic} GB\n使用率: ${percentage}%\n设定阈值: ${threshold}%\n当前状态: ${statusText}`;
-    return this.dispatch(title, '检测到流量异常或达到阈值', details, 'warning', textMsg, accessKeyId);
+    return this.dispatch(title, '检测到流量异常或达到阈值', details, 'warning', textMsg, accessKeyId, options);
   }
 
   async sendTestEmail(to: string): Promise<true | string> {

@@ -2,7 +2,7 @@
  * CDT-Monitor Worker 主入口
  * 路由对应原版 index.php 的 ?action=xxx 接口
  */
-import { Store, fmtTime } from './store';
+import { Store, fmtTime, type Prepared } from './store';
 import { Monitor } from './monitor';
 import { Notifier } from './notify';
 
@@ -166,6 +166,39 @@ export default {
             return json({ success: false, message: '保存失败' });
           }
         }
+        case 'save_account': {
+          const { id, account } = (await request.json()) as any;
+          if (!account || !account.AccessKeyId || !account.regionId) {
+            return json({ success: false, message: '请填写 AccessKey ID 和 Region ID' });
+          }
+          try {
+            const savedId = await store.saveSingleAccount(account, Number(id) || undefined);
+            await store.addLog('info', `保存实例配置 [${account.AccessKeyId}]`);
+            return json({ success: true, id: savedId });
+          } catch {
+            return json({ success: false, message: '保存实例失败' });
+          }
+        }
+        case 'reorder_accounts': {
+          const { ids } = (await request.json()) as any;
+          if (!Array.isArray(ids) || !ids.length) {
+            return json({ success: false, message: '参数缺失' });
+          }
+          const validIds = ids.map((x) => Number(x)).filter((n) => Number.isInteger(n) && n > 0);
+          if (!validIds.length) {
+            return json({ success: false, message: '无效的账号 ID 列表' });
+          }
+          try {
+            const stmts = [
+              ...store.buildReorderAccountStmts(validIds),
+              store.buildAddLogStmt('info', `调整账号卡片顺序（共 ${validIds.length} 个账号）`),
+            ];
+            await store.batch(stmts);
+            return json({ success: true });
+          } catch {
+            return json({ success: false, message: '排序保存失败' });
+          }
+        }
         case 'send_test_email': {
           const { email } = (await request.json()) as any;
           const settings = await store.getAllSettings();
@@ -290,6 +323,10 @@ async function getConfigForFrontend(store: Store): Promise<any> {
         enabled: settings['notify_tg_enabled'] === '1',
         token: settings['notify_tg_token'] || '',
         chat_id: settings['notify_tg_chat_id'] || '',
+        interval: (() => {
+          const v = parseInt(settings['notify_tg_interval'] ?? '60', 10);
+          return Number.isFinite(v) && v >= 0 ? v : 60;
+        })(),
         proxy_type: settings['notify_tg_proxy_type'] || 'none',
         proxy_url: settings['notify_tg_proxy_url'] || '',
         proxy_ip: settings['notify_tg_proxy_ip'] || '',
@@ -311,6 +348,7 @@ async function getConfigForFrontend(store: Store): Promise<any> {
 
   for (const row of accounts) {
     config.Accounts.push({
+      id: row.id,
       AccessKeyId: row.access_key_id,
       AccessKeySecret: row.access_key_secret,
       regionId: row.region_id,
@@ -329,44 +367,75 @@ async function getConfigForFrontend(store: Store): Promise<any> {
 }
 
 async function saveConfig(store: Store, data: any): Promise<void> {
-  // 全局设置
-  await store.saveSetting('admin_password', data.admin_password || '');
-  await store.saveSetting('traffic_threshold', data.traffic_threshold ?? 95);
-  await store.saveSetting('enable_schedule_email', data.enable_schedule_email ? '1' : '0');
-  await store.saveSetting('shutdown_mode', data.shutdown_mode || 'KeepCharging');
-  await store.saveSetting('threshold_action', data.threshold_action || 'stop_and_notify');
-  await store.saveSetting('keep_alive', data.keep_alive ? '1' : '0');
-  await store.saveSetting('api_interval', data.api_interval ?? 600);
-  await store.saveSetting('enable_billing', data.enable_billing ? '1' : '0');
-
   const N = data.Notification || {};
-  await store.saveSetting('notify_email_enabled', N.email_enabled ? '1' : '0');
-  await store.saveSetting('notify_email', N.email || '');
-  await store.saveSetting('notify_host', N.host || '');
-  await store.saveSetting('notify_port', N.port ?? 465);
-  await store.saveSetting('notify_username', N.username || '');
-  await store.saveSetting('notify_password', N.password || '');
-  await store.saveSetting('notify_secure', N.secure || 'ssl');
-
   const tg = N.telegram || {};
-  await store.saveSetting('notify_tg_enabled', tg.enabled ? '1' : '0');
-  await store.saveSetting('notify_tg_token', tg.token || '');
-  await store.saveSetting('notify_tg_chat_id', tg.chat_id || '');
-  await store.saveSetting('notify_tg_proxy_type', tg.proxy_type || 'none');
-  await store.saveSetting('notify_tg_proxy_url', tg.proxy_url || '');
-  await store.saveSetting('notify_tg_proxy_ip', tg.proxy_ip || '');
-  await store.saveSetting('notify_tg_proxy_port', tg.proxy_port || '');
-  await store.saveSetting('notify_tg_proxy_user', tg.proxy_user || '');
-  await store.saveSetting('notify_tg_proxy_pass', tg.proxy_pass || '');
-
   const wh = N.webhook || {};
-  await store.saveSetting('notify_wh_enabled', wh.enabled ? '1' : '0');
-  await store.saveSetting('notify_wh_url', wh.url || '');
-  await store.saveSetting('notify_wh_method', wh.method || 'GET');
-  await store.saveSetting('notify_wh_request_type', wh.request_type || 'JSON');
-  await store.saveSetting('notify_wh_headers', wh.headers || '');
-  await store.saveSetting('notify_wh_body', wh.body || '');
+  const accounts = Array.isArray(data.Accounts) ? data.Accounts : [];
+  const tgIntervalRaw = Number(tg.interval);
+  const tgInterval = Number.isFinite(tgIntervalRaw) && tgIntervalRaw >= 0 ? Math.floor(tgIntervalRaw) : 60;
 
-  // 账号同步
-  await store.syncAccounts(data.Accounts || []);
+  const nextSettings: Record<string, string> = {
+    admin_password: String(data.admin_password || ''),
+    traffic_threshold: String(data.traffic_threshold ?? 95),
+    enable_schedule_email: data.enable_schedule_email ? '1' : '0',
+    shutdown_mode: String(data.shutdown_mode || 'KeepCharging'),
+    threshold_action: String(data.threshold_action || 'stop_and_notify'),
+    keep_alive: data.keep_alive ? '1' : '0',
+    api_interval: String(data.api_interval ?? 600),
+    enable_billing: data.enable_billing ? '1' : '0',
+
+    notify_email_enabled: N.email_enabled ? '1' : '0',
+    notify_email: String(N.email || ''),
+    notify_host: String(N.host || ''),
+    notify_port: String(N.port ?? 465),
+    notify_username: String(N.username || ''),
+    notify_password: String(N.password || ''),
+    notify_secure: String(N.secure || 'ssl'),
+
+    notify_tg_enabled: tg.enabled ? '1' : '0',
+    notify_tg_token: String(tg.token || ''),
+    notify_tg_chat_id: String(tg.chat_id || ''),
+    notify_tg_interval: String(tgInterval),
+    notify_tg_proxy_type: String(tg.proxy_type || 'none'),
+    notify_tg_proxy_url: String(tg.proxy_url || ''),
+    notify_tg_proxy_ip: String(tg.proxy_ip || ''),
+    notify_tg_proxy_port: String(tg.proxy_port || ''),
+    notify_tg_proxy_user: String(tg.proxy_user || ''),
+    notify_tg_proxy_pass: String(tg.proxy_pass || ''),
+
+    notify_wh_enabled: wh.enabled ? '1' : '0',
+    notify_wh_url: String(wh.url || ''),
+    notify_wh_method: String(wh.method || 'GET'),
+    notify_wh_request_type: String(wh.request_type || 'JSON'),
+    notify_wh_headers: String(wh.headers || ''),
+    notify_wh_body: String(wh.body || ''),
+  };
+
+  // 并行读取现有配置与账号，仅写入变更的 settings 并合并为单次 D1 batch
+  const [existingSettings, existingAccounts] = await Promise.all([
+    store.getAllSettings(),
+    store.getAccounts(),
+  ]);
+
+  const stmts: Prepared[] = [];
+  let changedSettingsCount = 0;
+  for (const [key, value] of Object.entries(nextSettings)) {
+    if (existingSettings[key] !== value) {
+      stmts.push(store.buildSaveSettingStmt(key, value));
+      changedSettingsCount++;
+    }
+  }
+
+  const accountStmts = store.buildSyncAccountStmts(existingAccounts, accounts);
+  stmts.push(...accountStmts);
+
+  // 在动作日志中记录本次保存操作
+  stmts.push(
+    store.buildAddLogStmt(
+      'info',
+      `保存所有配置：共 ${accounts.length} 个账号，更新 ${changedSettingsCount} 项系统设置`,
+    ),
+  );
+
+  await store.batch(stmts);
 }

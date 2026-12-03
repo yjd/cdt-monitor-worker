@@ -103,6 +103,9 @@ export class Monitor {
     const thresholdAction = settings['threshold_action'] || 'stop_and_notify';
     const keepAlive = settings['keep_alive'] === '1';
     const userInterval = parseInt(settings['api_interval'] || '600', 10) || 600;
+    const tgEnabled = settings['notify_tg_enabled'] === '1';
+    const tgIntervalRaw = parseInt(settings['notify_tg_interval'] ?? '60', 10);
+    const tgIntervalSec = (Number.isFinite(tgIntervalRaw) && tgIntervalRaw >= 0 ? tgIntervalRaw : 60) * 60;
 
     const accounts = await this.store.getAccounts();
     const logs: string[] = [];
@@ -204,7 +207,21 @@ export class Monitor {
             actions.push('超限告警');
             await this.store.addLog('warning', `流量超限触发告警 [${account.access_key_id}] 使用率:${usagePercent}%`);
           }
-          const mailRes = await notifier.sendTrafficWarning(account.access_key_id, traffic, usagePercent, actions.join(',') || '超限', threshold);
+          const tgWarnKey = `tg_last_warn_${account.id}`;
+          const lastTgWarn = parseInt(settings[tgWarnKey] || '0', 10) || 0;
+          const tgCooldownActive = tgIntervalSec > 0 && currentTime - lastTgWarn < tgIntervalSec;
+          const mailRes = await notifier.sendTrafficWarning(
+            account.access_key_id,
+            traffic,
+            usagePercent,
+            actions.join(',') || '超限',
+            threshold,
+            { skipTelegram: tgCooldownActive },
+          );
+          if (tgEnabled && !tgCooldownActive && (mailRes === true || !String(mailRes).includes('TG:'))) {
+            await this.store.saveSetting(tgWarnKey, currentTime);
+            settings[tgWarnKey] = String(currentTime);
+          }
           await this.logNotificationResult(mailRes, account.access_key_id);
         }
       }

@@ -35,7 +35,8 @@ const SCHEMA_STATEMENTS = [
     updated_at INTEGER DEFAULT 0,
     last_keep_alive_at INTEGER DEFAULT 0,
     remark TEXT DEFAULT '',
-    site_type TEXT DEFAULT 'china'
+    site_type TEXT DEFAULT 'china',
+    sort_order INTEGER DEFAULT 0
   )`,
   `CREATE TABLE IF NOT EXISTS logs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -78,14 +79,23 @@ const SCHEMA_STATEMENTS = [
 export class Store {
   constructor(public db: Db) {}
 
-  /** 幂等建表（isolate 级缓存，成功后才标记，失败下次请求自动重试） */
+  /** 幂等建表（isolate 级缓存，先轻量探测已有表及 sort_order 列以跳过冷启动 DDL） */
   async ensureSchema(): Promise<void> {
     const g = globalThis as any;
     if (g.__CDT_SCHEMA_READY__) return;
+    try {
+      await this.db.prepare('SELECT sort_order FROM accounts LIMIT 1').first();
+      await this.db.prepare('SELECT 1 FROM billing_cache LIMIT 1').first();
+      g.__CDT_SCHEMA_READY__ = true;
+      return;
+    } catch {
+      // 表或新字段尚未就绪，回退到建表与增量补列
+    }
     // 逐条执行（D1 对 DDL 的 batch 支持不保证，逐条最稳）
     for (const sql of SCHEMA_STATEMENTS) {
       await this.db.prepare(sql).run();
     }
+    await this.db.prepare('ALTER TABLE accounts ADD COLUMN sort_order INTEGER DEFAULT 0').run().catch(() => {});
     g.__CDT_SCHEMA_READY__ = true;
   }
 
@@ -105,11 +115,18 @@ export class Store {
     return out;
   }
 
-  async saveSetting(key: string, value: string | number): Promise<void> {
-    await this.db
+  buildSaveSettingStmt(key: string, value: string | number): Prepared {
+    return this.db
       .prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)')
-      .bind(key, String(value))
-      .run();
+      .bind(key, String(value));
+  }
+
+  async saveSetting(key: string, value: string | number): Promise<void> {
+    await this.buildSaveSettingStmt(key, value).run();
+  }
+
+  async batch(stmts: Prepared[]): Promise<void> {
+    if (stmts.length) await this.db.batch(stmts);
   }
 
   async updateLastRunTime(t: number): Promise<void> {
@@ -127,7 +144,7 @@ export class Store {
 
   // ============ accounts ============
   async getAccounts(): Promise<Account[]> {
-    const { results } = await this.db.prepare('SELECT * FROM accounts ORDER BY id ASC').all<any>();
+    const { results } = await this.db.prepare('SELECT * FROM accounts ORDER BY sort_order ASC, id ASC').all<any>();
     return results.map((r) => ({
       ...r,
       schedule_enabled: Number(r.schedule_enabled) || 0,
@@ -151,16 +168,18 @@ export class Store {
     };
   }
 
-  /** 配置全量保存：账号增量同步（对应 updateConfig 的账号部分） */
-  async syncAccounts(newAccounts: any[]): Promise<void> {
-    const existing = await this.getAccounts();
+  /** 构建账号增量同步的 D1 语句列表（便于与其他写入合并成单次 batch） */
+  buildSyncAccountStmts(existing: Account[], newAccounts: any[]): Prepared[] {
     const existingMap = new Map<string, number>();
+    let maxSortOrder = -1;
     for (const row of existing) {
       const key = `${row.access_key_id}|${row.region_id}|${row.instance_id || ''}`;
       existingMap.set(key, row.id);
+      const order = Number((row as any).sort_order ?? 0);
+      if (Number.isFinite(order) && order > maxSortOrder) maxSortOrder = order;
     }
     const keptIds: number[] = [];
-    const stmts = [];
+    const stmts: Prepared[] = [];
 
     for (const acc of newAccounts) {
       const compositeKey = `${acc.AccessKeyId}|${acc.regionId}|${acc.instanceId || ''}`;
@@ -187,14 +206,15 @@ export class Store {
             .bind(...params, existingId),
         );
       } else {
+        maxSortOrder += 1;
         stmts.push(
           this.db
             .prepare(
               `INSERT INTO accounts (access_key_id, access_key_secret, region_id, instance_id, max_traffic,
-               schedule_enabled, start_time, stop_time, remark, site_type, traffic_used, instance_status, updated_at, last_keep_alive_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'Unknown', 0, 0)`,
+               schedule_enabled, start_time, stop_time, remark, site_type, sort_order, traffic_used, instance_status, updated_at, last_keep_alive_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'Unknown', 0, 0)`,
             )
-            .bind(acc.AccessKeyId, ...params),
+            .bind(acc.AccessKeyId, ...params, maxSortOrder),
         );
       }
     }
@@ -205,7 +225,58 @@ export class Store {
       stmts.push(this.db.prepare(`DELETE FROM accounts WHERE id IN (${ph})`).bind(...deleteIds));
     }
 
-    if (stmts.length) await this.db.batch(stmts);
+    return stmts;
+  }
+
+  /** 构建按前端拖拽顺序批量更新 sort_order 的语句列表 */
+  buildReorderAccountStmts(ids: number[]): Prepared[] {
+    return ids.map((id, idx) =>
+      this.db.prepare('UPDATE accounts SET sort_order = ? WHERE id = ?').bind(idx, id),
+    );
+  }
+
+  /** 单独保存或新增单个实例配置 */
+  async saveSingleAccount(acc: any, id?: number): Promise<number> {
+    const params = [
+      acc.AccessKeyId || '',
+      acc.AccessKeySecret || '',
+      acc.regionId || '',
+      acc.instanceId || '',
+      acc.maxTraffic ?? 200,
+      acc.schedule?.enabled ? 1 : 0,
+      acc.schedule?.startTime || '',
+      acc.schedule?.stopTime || '',
+      acc.remark || '',
+      acc.siteType || 'china',
+    ];
+    if (id && id > 0) {
+      await this.db
+        .prepare(
+          `UPDATE accounts SET access_key_id=?, access_key_secret=?, region_id=?, instance_id=?, max_traffic=?,
+           schedule_enabled=?, start_time=?, stop_time=?, remark=?, site_type=? WHERE id=?`,
+        )
+        .bind(...params, id)
+        .run();
+      return id;
+    }
+    const maxRow = await this.db.prepare('SELECT COALESCE(MAX(sort_order), -1) AS m FROM accounts').first<{ m: number }>();
+    const nextOrder = Number(maxRow?.m ?? -1) + 1;
+    const res = await this.db
+      .prepare(
+        `INSERT INTO accounts (access_key_id, access_key_secret, region_id, instance_id, max_traffic,
+         schedule_enabled, start_time, stop_time, remark, site_type, sort_order, traffic_used, instance_status, updated_at, last_keep_alive_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'Unknown', 0, 0)`,
+      )
+      .bind(...params, nextOrder)
+      .run();
+    return Number(res.meta?.last_row_id || 0);
+  }
+
+  /** 配置全量保存：账号增量同步（对应 updateConfig 的账号部分） */
+  async syncAccounts(newAccounts: any[]): Promise<void> {
+    const existing = await this.getAccounts();
+    const stmts = this.buildSyncAccountStmts(existing, newAccounts);
+    await this.batch(stmts);
   }
 
   async updateAccountStatus(id: number, traffic: number, status: string, updatedAt: number): Promise<void> {
@@ -220,8 +291,12 @@ export class Store {
   }
 
   // ============ logs ============
+  buildAddLogStmt(type: string, message: string): Prepared {
+    return this.db.prepare('INSERT INTO logs (type, message, created_at) VALUES (?, ?, ?)').bind(type, message, now());
+  }
+
   async addLog(type: string, message: string): Promise<void> {
-    await this.db.prepare('INSERT INTO logs (type, message, created_at) VALUES (?, ?, ?)').bind(type, message, now()).run();
+    await this.buildAddLogStmt(type, message).run();
   }
 
   async getLogsByTypes(types: string[], limit = 20): Promise<any[]> {

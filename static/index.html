@@ -100,15 +100,288 @@
             opacity: 0;
             transform: translateY(10px);
         }
+
+        /* Toast 气泡通知 (浅色毛玻璃风格) */
+        .toast-bubble {
+            position: fixed;
+            top: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px 10px 12px;
+            border-radius: 9999px;
+            background: rgba(255, 255, 255, 0.88);
+            color: #1C1C1E;
+            border: 1px solid rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.04), inset 0 0 0 1px rgba(0, 0, 0, 0.04);
+            font-size: 13px;
+            font-weight: 600;
+            letter-spacing: 0.01em;
+            max-width: calc(100vw - 32px);
+        }
+
+        .toast-bubble.toast-error {
+            background: rgba(255, 250, 250, 0.94);
+            border-color: rgba(239, 68, 68, 0.22);
+            color: #B91C1C;
+        }
+
+        .toast-icon {
+            width: 24px;
+            height: 24px;
+            border-radius: 9999px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            background: #ECFDF5;
+            color: #10B981;
+        }
+
+        .toast-bubble.toast-error .toast-icon {
+            background: #FEE2E2;
+            color: #EF4444;
+        }
+
+        .toast-bubble-close {
+            margin-left: 4px;
+            width: 22px;
+            height: 22px;
+            border-radius: 9999px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            background: transparent;
+            border: none;
+            color: #8E8E93;
+            font-size: 15px;
+            line-height: 1;
+            transition: background-color 0.15s, color 0.15s;
+        }
+
+        .toast-bubble-close:hover {
+            background: rgba(0, 0, 0, 0.06);
+            color: #1C1C1E;
+        }
+
+        .toast-enter-active,
+        .toast-leave-active {
+            transition: all 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        .toast-enter-from,
+        .toast-leave-to {
+            opacity: 0;
+            transform: translateX(-50%) translateY(-12px);
+        }
+
+        /* 卡片拖拽排序样式（仅左上角抓手按钮显示可拖动光标） */
+        .drag-handle-btn {
+            cursor: grab;
+        }
+
+        .drag-handle-btn:active {
+            cursor: grabbing;
+        }
+
+        .card-dragging {
+            opacity: 0.45;
+            transform: scale(0.98);
+        }
+
+        .card-drag-over {
+            box-shadow: 0 0 0 2px #1C1C1E, 0 12px 32px rgba(0, 0, 0, 0.12);
+        }
+
+        /* 桌面端宽屏 4 列卡片与对齐容器 */
+        @media (min-width: 1024px) {
+            .page-wide {
+                max-width: 1360px !important;
+            }
+
+            .desktop-cards-grid {
+                grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+            }
+
+            .admin-top-grid {
+                grid-template-columns: 320px 320px minmax(0, 1fr) !important;
+            }
+        }
+
+        /* 实例管理弹窗顶部导航按钮（悬停微亮、移出恢复） */
+        .modal-nav-btn {
+            box-sizing: border-box;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 7px 14px;
+            font-size: 12px;
+            font-weight: 600;
+            border-radius: 10px;
+            border: 1px solid rgba(19, 28, 41, 0.14);
+            background: #eef1f5;
+            color: #343b45;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.18s ease;
+        }
+
+        .modal-nav-btn:hover:not(:disabled) {
+            background: #ffffff;
+            color: #101318;
+            border-color: rgba(19, 28, 41, 0.24);
+            box-shadow: 0 2px 8px rgba(16, 24, 40, 0.08);
+        }
+
+        .modal-nav-btn.modal-nav-btn-primary {
+            background: #2c2f36;
+            color: #ffffff;
+            border-color: #2c2f36;
+        }
+
+        .modal-nav-btn.modal-nav-btn-primary:hover:not(:disabled) {
+            background: #434852;
+            color: #ffffff;
+            border-color: #434852;
+            box-shadow: 0 4px 12px rgba(16, 24, 40, 0.18);
+        }
+
+        .modal-nav-btn:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
+        /* 实例卡片右上角保存按钮 (.btn-sm 尺寸，翠绿立体质感) */
+        .instance-save-btn {
+            box-sizing: border-box;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            border: 1px solid #074c39;
+            background: linear-gradient(145deg, #11825c 0%, #095843 100%);
+            color: #ffffff;
+            font-weight: 600;
+            white-space: nowrap;
+            flex: 0 0 auto;
+            cursor: pointer;
+            transition: all 0.15s;
+            padding: 5px 10px;
+            font-size: 12px;
+            border-radius: 8px;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 2px 6px rgba(6, 73, 56, 0.24);
+        }
+
+        .instance-save-btn:hover:not(:disabled) {
+            background: linear-gradient(145deg, #149469 0%, #0b684f 100%);
+            border-color: #095b45;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 3px 8px rgba(6, 73, 56, 0.3);
+        }
+
+        .instance-save-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .instance-remove-btn {
+            border: 1px solid rgba(19, 28, 41, 0.18);
+            background: #ffffff;
+            color: #ef4444;
+            font-weight: 500;
+            box-shadow: none;
+        }
+
+        .instance-remove-btn:hover:not(:disabled) {
+            background: #f5f7fa;
+            border-color: rgba(19, 28, 41, 0.28);
+            box-shadow: none;
+        }
+
+        /* 从卡片点击编辑定位到对应实例时的虚线高亮闪烁 */
+        @keyframes instanceBorderBlink {
+            0%, 100% {
+                outline-color: rgba(16, 185, 129, 0.9);
+                box-shadow: 0 6px 20px rgba(16, 185, 129, 0.22);
+            }
+            50% {
+                outline-color: rgba(16, 185, 129, 0.2);
+                box-shadow: 0 2px 8px rgba(16, 185, 129, 0.05);
+            }
+        }
+
+        .instance-card-highlight {
+            outline: 3px dashed rgba(16, 185, 129, 0.85);
+            outline-offset: 2px;
+            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.16);
+            animation: instanceBorderBlink 0.9s ease-in-out 5;
+        }
+
+        /* 实例管理弹窗顶部栏 */
+        .modal-header-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 16px 24px;
+            background: #ffffff;
+            border-bottom: 1px solid rgba(19, 28, 41, 0.08);
+            flex-shrink: 0;
+        }
+
+        .modal-header-title-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .modal-header-badge {
+            padding: 3px 10px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 600;
+            background: #f3f4f6;
+            color: #6b7280;
+            white-space: nowrap;
+        }
+
+        .modal-header-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
     </style>
 </head>
 
 <body class="text-[#1C1C1E]">
 
-    <div id="app" v-cloak class="min-h-screen p-6 md:p-12 flex flex-col items-center">
+    <div id="app" v-cloak class="min-h-screen p-6 md:p-12 flex flex-col items-center" style="padding-top: 5px;">
+
+        <transition name="toast">
+            <div v-if="toast.visible" class="toast-bubble" :class="toast.type === 'error' ? 'toast-error' : ''">
+                <span class="toast-icon">
+                    <svg v-if="toast.type !== 'error'" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                    <svg v-else width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </span>
+                <span>{{ toast.message }}</span>
+                <button @click="hideToast" class="toast-bubble-close" title="关闭">×</button>
+            </div>
+        </transition>
 
         <div v-if="cronWarning && initialized && !criticalError"
-            class="w-full max-w-5xl mb-6 bg-yellow-50 border-l-4 border-yellow-400 p-4 rounded-r-xl shadow-sm animate-fade-in">
+            class="w-full max-w-5xl page-wide mb-6 bg-yellow-50 border-l-4 border-yellow-400 p-4 rounded-r-xl shadow-sm animate-fade-in">
             <div class="flex">
                 <div class="flex-shrink-0">
                     <svg class="h-5 w-5 text-yellow-400" viewBox="0 0 20 20" fill="currentColor">
@@ -126,55 +399,99 @@
             </div>
         </div>
 
-        <header class="w-full max-w-5xl flex justify-between items-center mb-10 px-2">
+        <header class="w-full max-w-5xl page-wide flex justify-between items-center mb-10 px-2">
             <div>
                 <h1 class="text-2xl font-bold tracking-tight text-[#1C1C1E]">CDT Monitor</h1>
                 <p class="text-xs font-semibold tracking-widest text-gray-400 uppercase mt-1">Status & Control</p>
             </div>
 
-            <button v-if="initialized && !checkingLogin && !criticalError" @click="toggleAdmin"
-                class="tap-effect px-5 py-2 rounded-full text-sm font-medium transition-all duration-300"
-                :class="isAdmin ? 'bg-[#1C1C1E] text-white shadow-lg' : 'bg-white text-gray-600 shadow-sm border border-gray-200'">
-                {{ isAdmin ? '退出管理' : '管理员登录' }}
-            </button>
+            <div class="flex items-center" style="gap: 12px;">
+                <button v-if="isAdmin && initialized && !checkingLogin && !criticalError" @click="openInstanceModal()"
+                    class="tap-effect px-4 py-2 rounded-full text-sm font-medium transition-all duration-300 bg-white text-[#1C1C1E] shadow-sm border border-gray-200 hover:bg-gray-50">
+                    添加实例
+                </button>
+                <button v-if="initialized && !checkingLogin && !criticalError" @click="toggleAdmin"
+                    class="tap-effect px-5 py-2 rounded-full text-sm font-medium transition-all duration-300"
+                    :class="isAdmin ? 'bg-[#1C1C1E] text-white shadow-lg' : 'bg-white text-gray-600 shadow-sm border border-gray-200'">
+                    {{ isAdmin ? '退出管理' : '管理员登录' }}
+                </button>
+            </div>
         </header>
 
         <main v-if="initialized && !loading && !criticalError"
-            class="w-full max-w-5xl grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-fade-in-up">
-            <div v-for="(item, index) in statusData" :key="index"
+            class="w-full max-w-5xl page-wide desktop-cards-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-fade-in-up">
+            <div v-for="item in statusData" :key="item.id"
+                :draggable="isAdmin && statusData.length > 1 && dragArmedCardId === item.id"
+                @dragstart="onCardDragStart($event, item.id)"
+                @dragover="onCardDragOver($event, item.id)"
+                @dragleave="onCardDragLeave(item.id)"
+                @drop="onCardDrop($event, item.id)"
+                @dragend="onCardDragEnd"
+                :class="{
+                    'card-dragging': draggingCardId === item.id,
+                    'card-drag-over': dragOverCardId === item.id && draggingCardId !== item.id
+                }"
                 class="glass-panel rounded-[32px] p-6 flex flex-col justify-between relative overflow-hidden group hover:shadow-2xl transition-all duration-500">
-                <div class="absolute top-0 right-0 p-6 opacity-50 flex gap-2">
-                    <button v-if="isAdmin" @click="openChart(item.id, item.account)"
-                        class="p-1 rounded-full hover:bg-white/50 text-gray-400 hover:text-blue-500 transition-colors mr-1"
-                        title="查看流量历史">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
-                            stroke="currentColor" class="w-4 h-4">
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
-                        </svg>
-                    </button>
-
-                    <button v-if="isAdmin" @click="refreshSingle(item.id, index)"
-                        class="p-1 rounded-full hover:bg-white/50 text-gray-400 hover:text-gray-600 transition-colors"
-                        :class="{'animate-spin': refreshingMap[index]}" :disabled="refreshingMap[index]">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
-                            stroke="currentColor" class="w-4 h-4">
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
-                        </svg>
-                    </button>
-                    <div class="w-2 h-2 rounded-full transition-colors duration-500 mt-1.5"
-                        :class="item.rate95 ? 'bg-red-500 shadow-[0_0_10px_rgba(255,59,48,0.5)]' : 'bg-green-500 shadow-[0_0_10px_rgba(52,199,89,0.5)]'">
-                    </div>
-                </div>
-
                 <div>
-                    <div class="flex items-center gap-2 mb-4">
-                        <span
-                            class="px-2 py-1 bg-gray-100/50 rounded-lg text-[10px] font-bold tracking-wider text-gray-500 uppercase border border-white/40">{{
-                            item.regionName }}</span>
-                        <span class="text-[10px] text-gray-400">{{ item.lastUpdated ? item.lastUpdated.split(' ')[1] :
-                            '' }} 更新</span>
+                    <div class="flex items-center justify-between gap-2 mb-4">
+                        <div class="flex items-center gap-1.5 min-w-0">
+                            <button v-if="isAdmin && statusData.length > 1" type="button"
+                                @mousedown="armCardDrag(item.id)" @mouseup="disarmCardDrag"
+                                class="drag-handle-btn p-1 -ml-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-white/60 transition-colors shrink-0"
+                                title="按住拖动调整顺序">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24"
+                                    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                    stroke-linejoin="round" class="lucide lucide-grip-vertical drag-handle"
+                                    aria-hidden="true">
+                                    <circle cx="9" cy="12" r="1"></circle>
+                                    <circle cx="9" cy="5" r="1"></circle>
+                                    <circle cx="9" cy="19" r="1"></circle>
+                                    <circle cx="15" cy="12" r="1"></circle>
+                                    <circle cx="15" cy="5" r="1"></circle>
+                                    <circle cx="15" cy="19" r="1"></circle>
+                                </svg>
+                            </button>
+                            <span
+                                class="px-2 py-1 bg-gray-100/60 rounded-lg text-[10px] font-bold tracking-wider text-gray-500 uppercase border border-white/50 whitespace-nowrap shrink-0">{{
+                                item.regionName }}</span>
+                            <span class="text-[10px] text-gray-400 whitespace-nowrap truncate">{{ item.lastUpdated ? item.lastUpdated.split(' ')[1] :
+                                '' }} 更新</span>
+                        </div>
+
+                        <div class="flex items-center justify-end shrink-0 ml-auto" style="gap: 2px;">
+                            <button v-if="isAdmin" @click="openInstanceModal(item.id)"
+                                class="p-1 rounded-lg hover:bg-white/70 text-gray-400 hover:text-[#1C1C1E] transition-colors flex items-center justify-center"
+                                title="编辑">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                                    class="lucide lucide-pencil">
+                                    <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path>
+                                    <path d="m15 5 4 4"></path>
+                                </svg>
+                            </button>
+                            <button v-if="isAdmin" @click="openChart(item.id, item.account)"
+                                class="p-1 rounded-lg hover:bg-white/70 text-gray-400 hover:text-blue-500 transition-colors flex items-center justify-center"
+                                title="查看流量历史">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
+                                    stroke="currentColor" width="14" height="14">
+                                    <path stroke-linecap="round" stroke-linejoin="round"
+                                        d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+                                </svg>
+                            </button>
+                            <button v-if="isAdmin" @click="refreshSingle(item.id)"
+                                class="p-1 rounded-lg hover:bg-white/70 text-gray-400 hover:text-gray-700 transition-colors flex items-center justify-center"
+                                :class="{'animate-spin': refreshingMap[item.id]}" :disabled="refreshingMap[item.id]"
+                                title="刷新">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2"
+                                    stroke="currentColor" width="14" height="14">
+                                    <path stroke-linecap="round" stroke-linejoin="round"
+                                        d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+                                </svg>
+                            </button>
+                            <div class="w-2 h-2 rounded-full transition-colors duration-500 shrink-0"
+                                :class="item.rate95 ? 'bg-red-500 shadow-[0_0_10px_rgba(255,59,48,0.5)]' : 'bg-green-500 shadow-[0_0_10px_rgba(52,199,89,0.5)]'">
+                            </div>
+                        </div>
                     </div>
                     <h3 class="text-3xl font-extrabold tracking-tighter text-[#1C1C1E]">
                         {{ item.flow_used }} <span class="text-base font-medium text-gray-400">GB</span>
@@ -231,8 +548,8 @@
                         <span class="text-xs font-medium text-gray-400">手动控制</span>
 
                         <!-- 状态：运行中 -> 显示关机按钮 -->
-                        <button v-if="item.instanceStatus === 'Running'" @click="toggleInstance(item.id, 'Stop', index)"
-                            :disabled="item.isOperating"
+                        <button v-if="item.instanceStatus === 'Running'" @click="toggleInstance(item.id, 'Stop')"
+                            :disabled="item.isOperating || isOperatingMap[item.id]"
                             class="tap-effect px-3 py-1 text-xs font-bold text-red-500 bg-red-50 border border-red-100 rounded-lg hover:bg-red-100 hover:border-red-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-1">
                             <svg v-if="!item.isOperating" xmlns="http://www.w3.org/2000/svg" fill="none"
                                 viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
@@ -251,7 +568,7 @@
                         </button>
 
                         <!-- 状态：已停止 -> 显示开机按钮 -->
-                        <button v-else @click="toggleInstance(item.id, 'Start', index)" :disabled="item.isOperating"
+                        <button v-else @click="toggleInstance(item.id, 'Start')" :disabled="item.isOperating || isOperatingMap[item.id]"
                             class="tap-effect px-3 py-1 text-xs font-bold text-green-600 bg-green-50 border border-green-100 rounded-lg hover:bg-green-100 hover:border-green-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-1">
                             <svg v-if="!item.isOperating" xmlns="http://www.w3.org/2000/svg" fill="none"
                                 viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
@@ -404,15 +721,14 @@
             </div>
         </div>
 
-        <div v-if="isAdmin && config" class="w-full max-w-5xl mt-12 mb-20 animate-fade-in-up space-y-8">
+        <div v-if="isAdmin && config" class="w-full max-w-5xl page-wide mt-12 mb-20 animate-fade-in-up space-y-8">
             <div class="flex items-center gap-4">
                 <h2 class="text-xl font-bold">系统配置</h2>
                 <div class="h-px bg-gray-300 flex-1"></div>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                <div class="lg:col-span-1 space-y-8">
-                    <div class="glass-panel rounded-[32px] p-6 overflow-visible z-20">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start admin-top-grid">
+                <div class="glass-panel rounded-[32px] p-6 overflow-visible z-20">
                         <h3 class="text-sm font-bold uppercase tracking-widest text-gray-400 mb-4">全局设置</h3>
                         <div class="space-y-4">
                             <div class="space-y-1">
@@ -569,15 +885,15 @@
 
                         <!-- Tabs -->
                         <div class="flex bg-gray-100/80 p-1 rounded-xl mb-4 overflow-x-auto no-scrollbar">
-                            <button @click="currentNotifyTab = 'email'"
-                                class="flex-1 whitespace-nowrap px-3 py-1.5 text-xs font-bold rounded-lg transition-all"
-                                :class="currentNotifyTab === 'email' ? 'bg-white text-[#1C1C1E] shadow-sm' : 'text-gray-400 hover:text-gray-600'">
-                                邮件推送
-                            </button>
                             <button @click="currentNotifyTab = 'telegram'"
                                 class="flex-1 whitespace-nowrap px-3 py-1.5 text-xs font-bold rounded-lg transition-all"
                                 :class="currentNotifyTab === 'telegram' ? 'bg-white text-[#1C1C1E] shadow-sm' : 'text-gray-400 hover:text-gray-600'">
                                 Telegram Bot
+                            </button>
+                            <button @click="currentNotifyTab = 'email'"
+                                class="flex-1 whitespace-nowrap px-3 py-1.5 text-xs font-bold rounded-lg transition-all"
+                                :class="currentNotifyTab === 'email' ? 'bg-white text-[#1C1C1E] shadow-sm' : 'text-gray-400 hover:text-gray-600'">
+                                邮件推送
                             </button>
                             <button @click="currentNotifyTab = 'webhook'"
                                 class="flex-1 whitespace-nowrap px-3 py-1.5 text-xs font-bold rounded-lg transition-all"
@@ -628,7 +944,8 @@
                             </div>
                             <div class="space-y-1">
                                 <label class="text-xs font-medium text-gray-500 ml-2">Password</label>
-                                <input v-model="config.Notification.password" type="password"
+                                <input v-model="config.Notification.password" type="text" autocomplete="off"
+                                    style="-webkit-text-security: disc;"
                                     class="w-full glass-input rounded-xl px-4 py-2 text-sm">
                             </div>
                             <div class="space-y-1">
@@ -655,7 +972,7 @@
                                     <label for="toggle-tg"
                                         class="block overflow-hidden h-5 w-10 rounded-full bg-gray-300 cursor-pointer transition-colors peer-checked:bg-[#1C1C1E]"></label>
                                     <div
-                                        class="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform peer-checked:translate-x-5">
+                                        class="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform peer-checked:translate-x-5 pointer-events-none">
                                     </div>
                                 </div>
                             </div>
@@ -667,6 +984,12 @@
                             <div class="space-y-1">
                                 <label class="text-xs font-medium text-gray-500 ml-2">Chat ID</label>
                                 <input v-model="config.Notification.telegram.chat_id" placeholder="数字 ID"
+                                    class="w-full glass-input rounded-xl px-4 py-2 text-sm">
+                            </div>
+                            <div class="space-y-1">
+                                <label class="text-xs font-medium text-gray-500 ml-2">通知周期 (分钟)</label>
+                                <input v-model.number="config.Notification.telegram.interval" type="number" min="0"
+                                    placeholder="默认 60 分钟 (0 表示每次触发都发送)"
                                     class="w-full glass-input rounded-xl px-4 py-2 text-sm">
                             </div>
                             <div class="space-y-1">
@@ -706,7 +1029,8 @@
                                 </div>
                                 <div class="space-y-1">
                                     <label class="text-xs font-medium text-gray-500 ml-2">代理密码</label>
-                                    <input v-model="config.Notification.telegram.proxy_pass" type="password"
+                                    <input v-model="config.Notification.telegram.proxy_pass" type="text" autocomplete="off"
+                                        style="-webkit-text-security: disc;"
                                         placeholder="留空无验证" class="w-full glass-input rounded-xl px-4 py-2 text-sm">
                                 </div>
                             </div>
@@ -784,130 +1108,9 @@
                                 </button>
                             </div>
                         </div>
-                    </div>
                 </div>
 
-                <div class="lg:col-span-2 space-y-8">
-                    <div class="glass-panel rounded-[40px] p-8 h-fit z-0">
-                        <div class="space-y-8">
-                            <div v-for="(acc, idx) in config.Accounts" :key="idx"
-                                class="p-6 bg-white/40 rounded-[28px] border border-white/60 relative hover:bg-white/60 transition-colors">
-                                <button @click="removeAccount(idx)"
-                                    class="absolute top-4 right-4 text-xs text-red-500 font-bold hover:bg-red-50 p-2 rounded-lg transition">移除</button>
-
-                                <h3 class="text-sm font-bold uppercase tracking-widest text-gray-400 mb-4">账号 {{ idx + 1
-                                    }}</h3>
-
-                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <div class="space-y-1">
-                                        <label class="text-xs font-medium text-gray-500 ml-2">AccessKey ID</label>
-                                        <input v-model="acc.AccessKeyId"
-                                            class="w-full glass-input rounded-xl px-4 py-2 text-sm">
-                                    </div>
-                                    <div class="space-y-1">
-                                        <label class="text-xs font-medium text-gray-500 ml-2">AccessKey Secret</label>
-                                        <input v-model="acc.AccessKeySecret" type="password"
-                                            class="w-full glass-input rounded-xl px-4 py-2 text-sm">
-                                    </div>
-                                    <div class="space-y-1">
-                                        <label class="text-xs font-medium text-gray-500 ml-2">Instance ID</label>
-                                        <input v-model="acc.instanceId" placeholder="实例 ID (必填)"
-                                            class="w-full glass-input rounded-xl px-4 py-2 text-sm">
-                                    </div>
-                                    <div class="space-y-1 relative">
-                                        <label class="text-xs font-medium text-gray-500 ml-2">Region ID</label>
-                                        <input v-model="acc.regionId" @focus="regionSearchFocus = idx"
-                                            @blur="setTimeout(() => regionSearchFocus = -1, 200)"
-                                            placeholder="输入地域名称或代码..."
-                                            class="w-full glass-input rounded-xl px-4 py-2 text-sm">
-
-                                        <transition name="dropdown">
-                                            <div v-show="regionSearchFocus === idx"
-                                                class="absolute left-0 right-0 top-full mt-2 bg-white/90 backdrop-blur-md border border-gray-200 rounded-xl shadow-xl z-50 max-h-60 overflow-y-auto no-scrollbar">
-                                                <ul>
-                                                    <li v-for="region in aliyunRegions.filter(r => !acc.regionId || r.id.toLowerCase().includes(acc.regionId.toLowerCase()) || r.name.includes(acc.regionId))"
-                                                        @click="acc.regionId = region.id; regionSearchFocus = -1"
-                                                        class="px-4 py-2 text-xs hover:bg-gray-100 cursor-pointer border-b border-gray-100/50 last:border-0 flex justify-between items-center group">
-                                                        <span class="font-medium text-gray-800">{{ region.name }}</span>
-                                                        <span
-                                                            class="text-[10px] text-gray-400 group-hover:text-gray-600 font-mono">{{
-                                                            region.id }}</span>
-                                                    </li>
-                                                    <li v-if="aliyunRegions.filter(r => !acc.regionId || r.id.toLowerCase().includes(acc.regionId.toLowerCase()) || r.name.includes(acc.regionId)).length === 0"
-                                                        class="px-4 py-3 text-xs text-gray-400 text-center">
-                                                        无匹配地域
-                                                    </li>
-                                                </ul>
-                                            </div>
-                                        </transition>
-                                    </div>
-                                    <div class="space-y-1">
-                                        <label class="text-xs font-medium text-gray-500 ml-2">Max Traffic (GB)</label>
-                                        <input v-model.number="acc.maxTraffic" type="number"
-                                            class="w-full glass-input rounded-xl px-4 py-2 text-sm">
-                                    </div>
-                                </div>
-
-                                <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <div class="space-y-1">
-                                        <label class="text-xs font-medium text-gray-500 ml-2">站点类型</label>
-                                        <select v-model="acc.siteType"
-                                            class="w-full glass-input rounded-xl px-4 py-2 text-sm appearance-none cursor-pointer">
-                                            <option value="china">中国站 (CNY ¥)</option>
-                                            <option value="international">国际站 (USD $)</option>
-                                        </select>
-                                    </div>
-                                    <div class="space-y-1">
-                                        <label class="text-xs font-medium text-gray-500 ml-2">备注 <span
-                                                class="text-gray-400">(可选)</span></label>
-                                        <input v-model="acc.remark" placeholder="为该实例添加备注说明"
-                                            class="w-full glass-input rounded-xl px-4 py-2 text-sm">
-                                    </div>
-                                </div>
-
-                                <div class="mt-6 pt-4 border-t border-gray-200/50">
-                                    <div class="flex items-center gap-3 mb-3">
-                                        <div class="relative inline-block w-8 mr-1">
-                                            <input type="checkbox" v-model="acc.schedule.enabled" :id="'sched-'+idx"
-                                                class="peer sr-only" />
-                                            <label :for="'sched-'+idx"
-                                                class="block overflow-hidden h-4 w-8 rounded-full bg-gray-300 cursor-pointer transition-colors peer-checked:bg-[#1C1C1E]"></label>
-                                            <div
-                                                class="absolute left-0.5 top-0.5 w-3 h-3 bg-white rounded-full transition-transform peer-checked:translate-x-4">
-                                            </div>
-                                        </div>
-                                        <span class="text-sm font-bold text-gray-700">启用定时开关机</span>
-                                    </div>
-
-                                    <div v-if="acc.schedule && acc.schedule.enabled"
-                                        class="flex flex-wrap gap-4 items-center animate-fade-in">
-                                        <div class="flex items-center gap-2">
-                                            <span class="text-xs text-gray-500">开机时间</span>
-                                            <input type="time" v-model="acc.schedule.startTime"
-                                                class="bg-white/80 border border-gray-200 rounded-lg px-2 py-1 text-sm">
-                                        </div>
-                                        <div class="w-4 h-px bg-gray-300"></div>
-                                        <div class="flex items-center gap-2">
-                                            <span class="text-xs text-gray-500">关机时间</span>
-                                            <input type="time" v-model="acc.schedule.stopTime"
-                                                class="bg-white/80 border border-gray-200 rounded-lg px-2 py-1 text-sm">
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <button @click="addAccount"
-                                class="w-full py-4 rounded-2xl border border-dashed border-gray-300 text-gray-400 hover:bg-white/40 hover:text-gray-600 transition font-medium">+
-                                添加账号</button>
-
-                            <div class="flex justify-end pt-6">
-                                <button @click="saveConfig"
-                                    class="bg-[#1C1C1E] text-white px-10 py-4 rounded-2xl font-bold shadow-xl tap-effect hover:shadow-2xl transition-all">保存所有配置</button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="glass-panel rounded-[32px] md:rounded-[40px] p-5 md:p-8 relative overflow-hidden">
+                <div class="glass-panel rounded-[32px] md:rounded-[40px] p-5 md:p-6 relative overflow-hidden">
                         <div class="flex flex-wrap items-center justify-between gap-3 mb-5 md:mb-6">
                             <div class="flex items-center gap-3 md:gap-4">
                                 <h3 class="text-base md:text-lg font-bold text-[#1C1C1E]">系统日志</h3>
@@ -940,27 +1143,27 @@
 
                         <!-- 桌面端：表格布局 -->
                         <div
-                            class="hidden md:block overflow-y-auto max-h-96 pr-2 no-scrollbar bg-white/30 rounded-2xl border border-white/40">
+                            class="hidden md:block overflow-auto max-h-96 no-scrollbar bg-white/30 rounded-2xl border border-white/40">
                             <table class="w-full text-left border-collapse">
                                 <thead class="bg-gray-50/50 sticky top-0 backdrop-blur-md">
                                     <tr>
                                         <th
-                                            class="text-[10px] font-bold text-gray-400 uppercase tracking-wider py-3 pl-4">
+                                            class="text-[10px] font-bold text-gray-400 uppercase tracking-wider py-3 pl-3 pr-2 whitespace-nowrap">
                                             时间</th>
                                         <th v-if="currentLogTab === 'action'"
-                                            class="text-[10px] font-bold text-gray-400 uppercase tracking-wider py-3">类型
+                                            class="text-[10px] font-bold text-gray-400 uppercase tracking-wider py-3 pr-2 whitespace-nowrap">类型
                                         </th>
                                         <th
-                                            class="text-[10px] font-bold text-gray-400 uppercase tracking-wider py-3 pr-4">
+                                            class="text-[10px] font-bold text-gray-400 uppercase tracking-wider py-3 pr-3">
                                             内容</th>
                                     </tr>
                                 </thead>
                                 <tbody class="text-xs text-gray-600">
                                     <tr v-for="(log, i) in systemLogs" :key="i"
                                         class="border-b border-gray-100/50 hover:bg-white/60 transition-colors last:border-0">
-                                        <td class="py-3 pl-4 text-gray-400 font-mono whitespace-nowrap w-40">{{
+                                        <td class="py-3 pl-3 pr-2 text-gray-400 font-mono whitespace-nowrap" style="width: 140px;">{{
                                             log.time_str }}</td>
-                                        <td v-if="currentLogTab === 'action'" class="py-3 w-20">
+                                        <td v-if="currentLogTab === 'action'" class="py-3 pr-2 whitespace-nowrap" style="width: 68px;">
                                             <span
                                                 class="px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wide"
                                                 :class="{
@@ -971,8 +1174,8 @@
                                                 {{ log.type }}
                                             </span>
                                         </td>
-                                        <td class="py-3 pr-4 font-mono leading-relaxed break-all"
-                                            :class="{'text-gray-400': currentLogTab === 'heartbeat'}">
+                                        <td class="py-3 pr-3 font-mono leading-relaxed"
+                                            :class="currentLogTab === 'heartbeat' ? 'text-gray-400 whitespace-nowrap' : 'break-all'">
                                             {{ log.message }}
                                         </td>
                                     </tr>
@@ -1011,6 +1214,152 @@
                                 </p>
                             </div>
                         </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 实例管理子页面弹窗 -->
+        <div v-if="showInstanceModal && isAdmin && config"
+            id="instance-modal-overlay"
+            tabindex="-1"
+            @keydown.esc="closeInstanceModal"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm p-4 md:p-6 outline-none"
+            @click.self="closeInstanceModal">
+            <div class="w-full flex flex-col rounded-[32px] overflow-hidden border border-gray-200"
+                style="max-width: 720px; max-height: 86vh; background-color: #F2F2F7; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.18);">
+                <!-- 顶部一行按钮导航 -->
+                <div class="modal-header-bar">
+                    <div class="modal-header-title-group">
+                        <h3 class="text-base md:text-lg font-bold text-[#1C1C1E]" style="margin: 0;">实例管理</h3>
+                        <span class="modal-header-badge">共 {{ config.Accounts.length }} 个实例</span>
+                    </div>
+                    <div class="modal-header-actions">
+                        <button @click="saveConfig" :disabled="savingConfig"
+                            class="tap-effect modal-nav-btn">
+                            {{ savingConfig ? '保存中...' : '保存所有配置' }}
+                        </button>
+                        <button @click="addAccount"
+                            class="tap-effect modal-nav-btn">
+                            添加实例
+                        </button>
+                        <button @click="closeInstanceModal"
+                            class="tap-effect modal-nav-btn">
+                            取消
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 实例列表内容区 -->
+                <div id="instance-modal-body" class="flex-1 space-y-4" style="padding: 20px 24px; min-height: 0; overflow-y: auto;">
+                    <div v-for="(acc, idx) in config.Accounts" :key="acc.id || ('new-' + idx)"
+                        :id="'instance-card-' + (acc.id || ('new-' + idx))"
+                        :class="editingTargetId && acc.id === editingTargetId ? 'instance-card-highlight' : ''"
+                        class="p-5 bg-white rounded-[28px] border border-gray-100 relative transition-colors shadow-sm">
+                        <div class="absolute top-3 right-4 flex items-center gap-2">
+                            <button @click="removeAccount(idx)"
+                                class="instance-save-btn instance-remove-btn">移除</button>
+                            <button @click="saveSingleAccount(idx)" :disabled="savingAccountMap[idx]"
+                                class="instance-save-btn">
+                                {{ savingAccountMap[idx] ? '保存中...' : '保存' }}
+                            </button>
+                        </div>
+
+                        <h3 class="text-sm font-bold uppercase tracking-widest text-gray-400 mb-2">实例 {{ idx + 1 }}</h3>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2" style="row-gap: 8px; column-gap: 16px;">
+                            <div class="space-y-1">
+                                <label class="text-xs font-medium text-gray-500 ml-2">AccessKey ID</label>
+                                <input v-model="acc.AccessKeyId" autocomplete="off"
+                                    class="w-full glass-input rounded-xl px-4 py-2 text-sm">
+                            </div>
+                            <div class="space-y-1">
+                                <label class="text-xs font-medium text-gray-500 ml-2">AccessKey Secret</label>
+                                <input v-model="acc.AccessKeySecret" type="text" autocomplete="off"
+                                    style="-webkit-text-security: disc;"
+                                    class="w-full glass-input rounded-xl px-4 py-2 text-sm">
+                            </div>
+                            <div class="space-y-1">
+                                <label class="text-xs font-medium text-gray-500 ml-2">Instance ID</label>
+                                <input v-model="acc.instanceId" placeholder="实例 ID (必填)"
+                                    class="w-full glass-input rounded-xl px-4 py-2 text-sm">
+                            </div>
+                            <div class="space-y-1 relative">
+                                <label class="text-xs font-medium text-gray-500 ml-2">Region ID</label>
+                                <input v-model="acc.regionId" @focus="regionSearchFocus = idx"
+                                    @blur="setTimeout(() => regionSearchFocus = -1, 200)"
+                                    placeholder="输入地域名称或代码..."
+                                    class="w-full glass-input rounded-xl px-4 py-2 text-sm">
+
+                                <transition name="dropdown">
+                                    <div v-show="regionSearchFocus === idx"
+                                        class="absolute left-0 right-0 top-full mt-2 bg-white/95 backdrop-blur-md border border-gray-200 rounded-xl shadow-xl z-50 max-h-60 overflow-y-auto no-scrollbar">
+                                        <ul>
+                                            <li v-for="region in aliyunRegions.filter(r => !acc.regionId || r.id.toLowerCase().includes(acc.regionId.toLowerCase()) || r.name.includes(acc.regionId))"
+                                                @click="acc.regionId = region.id; regionSearchFocus = -1"
+                                                class="px-4 py-2 text-xs hover:bg-gray-100 cursor-pointer border-b border-gray-100/50 last:border-0 flex justify-between items-center group">
+                                                <span class="font-medium text-gray-800">{{ region.name }}</span>
+                                                <span class="text-[10px] text-gray-400 group-hover:text-gray-600 font-mono">{{ region.id }}</span>
+                                            </li>
+                                            <li v-if="aliyunRegions.filter(r => !acc.regionId || r.id.toLowerCase().includes(acc.regionId.toLowerCase()) || r.name.includes(acc.regionId)).length === 0"
+                                                class="px-4 py-3 text-xs text-gray-400 text-center">
+                                                无匹配地域
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </transition>
+                            </div>
+                            <div class="space-y-1">
+                                <label class="text-xs font-medium text-gray-500 ml-2">Max Traffic (GB)</label>
+                                <input v-model.number="acc.maxTraffic" type="number"
+                                    class="w-full glass-input rounded-xl px-4 py-2 text-sm">
+                            </div>
+                        </div>
+
+                        <div class="mt-2 grid grid-cols-1 md:grid-cols-2" style="row-gap: 8px; column-gap: 16px;">
+                            <div class="space-y-1">
+                                <label class="text-xs font-medium text-gray-500 ml-2">站点类型</label>
+                                <select v-model="acc.siteType"
+                                    class="w-full glass-input rounded-xl px-4 py-2 text-sm appearance-none cursor-pointer">
+                                    <option value="china">中国站 (CNY ¥)</option>
+                                    <option value="international">国际站 (USD $)</option>
+                                </select>
+                            </div>
+                            <div class="space-y-1">
+                                <label class="text-xs font-medium text-gray-500 ml-2">备注 <span class="text-gray-400">(可选)</span></label>
+                                <input v-model="acc.remark" placeholder="为该实例添加备注说明"
+                                    class="w-full glass-input rounded-xl px-4 py-2 text-sm">
+                            </div>
+                        </div>
+
+                        <div class="mt-3 pt-3 border-t border-gray-200/50">
+                            <div class="flex items-center gap-3 mb-2">
+                                <div class="relative inline-block w-8 mr-1">
+                                    <input type="checkbox" v-model="acc.schedule.enabled" :id="'sched-'+idx"
+                                        class="peer sr-only" />
+                                    <label :for="'sched-'+idx"
+                                        class="block overflow-hidden h-4 w-8 rounded-full bg-gray-300 cursor-pointer transition-colors peer-checked:bg-[#1C1C1E]"></label>
+                                    <div
+                                        class="absolute left-0.5 top-0.5 w-3 h-3 bg-white rounded-full transition-transform peer-checked:translate-x-4 pointer-events-none">
+                                    </div>
+                                </div>
+                                <span class="text-sm font-bold text-gray-700">启用定时开关机</span>
+                            </div>
+
+                            <div v-if="acc.schedule && acc.schedule.enabled"
+                                class="flex flex-wrap gap-4 items-center animate-fade-in">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs text-gray-500">开机时间</span>
+                                    <input type="time" v-model="acc.schedule.startTime"
+                                        class="bg-white/80 border border-gray-200 rounded-lg px-2 py-1 text-sm">
+                                </div>
+                                <div class="w-4 h-px bg-gray-300"></div>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs text-gray-500">关机时间</span>
+                                    <input type="time" v-model="acc.schedule.stopTime"
+                                        class="bg-white/80 border border-gray-200 rounded-lg px-2 py-1 text-sm">
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -1019,7 +1368,7 @@
 
     <script src="vue.global.prod.js"></script>
     <script>
-        const { createApp, ref, onMounted, onUnmounted, computed } = Vue;
+        const { createApp, ref, onMounted, onUnmounted, computed, nextTick } = Vue;
 
         createApp({
             setup() {
@@ -1031,6 +1380,12 @@
                 const showLoginModal = ref(false);
                 const passwordInput = ref('');
                 const sendingEmail = ref(false);
+                const savingConfig = ref(false);
+                const showInstanceModal = ref(false);
+                const savingAccountMap = ref({});
+                const editingTargetId = ref(null);
+                const toast = ref({ visible: false, message: '', type: 'success' });
+                let toastTimer = null;
                 const criticalError = ref(null);
 
                 const initialized = ref(true);
@@ -1038,6 +1393,10 @@
                 const regionSearchFocus = ref(-1);
                 const refreshingMap = ref({});
                 const isOperatingMap = ref({}); // 用于追踪每个实例的操作状态（防止重复点击）
+                const draggingCardId = ref(null);
+                const dragOverCardId = ref(null);
+                const dragArmedCardId = ref(null);
+                const savingOrder = ref(false);
 
                 // 日志相关
                 const systemLogs = ref([]);
@@ -1048,7 +1407,7 @@
                 const cronWarning = ref(false);
 
                 // 通知相关
-                const currentNotifyTab = ref('email');
+                const currentNotifyTab = ref('telegram');
                 const testingTelegram = ref(false);
                 const testingWebhook = ref(false);
 
@@ -1197,8 +1556,8 @@
                     }
                 };
 
-                const refreshSingle = async (id, index) => {
-                    refreshingMap.value[index] = true;
+                const refreshSingle = async (id) => {
+                    refreshingMap.value[id] = true;
                     try {
                         const res = await fetch('?action=refresh_account', {
                             method: 'POST',
@@ -1211,20 +1570,103 @@
                     } catch (e) {
                         console.error(e);
                     } finally {
-                        refreshingMap.value[index] = false;
+                        refreshingMap.value[id] = false;
                     }
                 };
 
-                const toggleInstance = async (id, action, index) => {
+                const armCardDrag = (id) => {
+                    if (!isAdmin.value || savingOrder.value || statusData.value.length <= 1) return;
+                    dragArmedCardId.value = id;
+                };
+
+                const disarmCardDrag = () => {
+                    if (!draggingCardId.value) {
+                        dragArmedCardId.value = null;
+                    }
+                };
+
+                const onCardDragStart = (e, id) => {
+                    if (!isAdmin.value || savingOrder.value || statusData.value.length <= 1 || dragArmedCardId.value !== id) {
+                        e.preventDefault();
+                        return;
+                    }
+                    draggingCardId.value = id;
+                    if (e.dataTransfer) {
+                        e.dataTransfer.effectAllowed = 'move';
+                        e.dataTransfer.setData('text/plain', String(id));
+                    }
+                };
+
+                const onCardDragOver = (e, id) => {
+                    if (!draggingCardId.value || draggingCardId.value === id) return;
+                    e.preventDefault();
+                    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+                    dragOverCardId.value = id;
+                };
+
+                const onCardDragLeave = (id) => {
+                    if (dragOverCardId.value === id) {
+                        dragOverCardId.value = null;
+                    }
+                };
+
+                const onCardDragEnd = () => {
+                    draggingCardId.value = null;
+                    dragOverCardId.value = null;
+                    dragArmedCardId.value = null;
+                };
+
+                const onCardDrop = async (e, targetId) => {
+                    e.preventDefault();
+                    const sourceId = draggingCardId.value;
+                    draggingCardId.value = null;
+                    dragOverCardId.value = null;
+                    if (!sourceId || sourceId === targetId) return;
+
+                    const previousList = [...statusData.value];
+                    const nextList = [...statusData.value];
+                    const fromIdx = nextList.findIndex(item => item.id === sourceId);
+                    const toIdx = nextList.findIndex(item => item.id === targetId);
+                    if (fromIdx === -1 || toIdx === -1) return;
+
+                    const [moved] = nextList.splice(fromIdx, 1);
+                    nextList.splice(toIdx, 0, moved);
+                    statusData.value = nextList;
+
+                    savingOrder.value = true;
+                    try {
+                        const res = await fetch('?action=reorder_accounts', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ ids: nextList.map(item => item.id) })
+                        });
+                        const data = await res.json();
+                        if (data.success) {
+                            showToast('卡片顺序已保存', 'success', 4000);
+                            fetchConfig();
+                            fetchLogs();
+                        } else {
+                            statusData.value = previousList;
+                            showToast(data.message || '排序保存失败', 'error', 6000);
+                        }
+                    } catch (err) {
+                        statusData.value = previousList;
+                        showToast('排序保存请求失败', 'error', 6000);
+                    } finally {
+                        savingOrder.value = false;
+                    }
+                };
+
+                const toggleInstance = async (id, action) => {
                     const actionText = action === 'Start' ? '开机' : '关机';
 
                     if (!confirm(`确定要${actionText}该实例吗？`)) {
-                        isOperatingMap.value[index] = false;
+                        isOperatingMap.value[id] = false;
                         return;
                     }
 
                     // 1. 设置锁定状态
-                    isOperatingMap.value[index] = true;
+                    isOperatingMap.value[id] = true;
 
                     try {
                         const res = await fetch('?action=control_instance', {
@@ -1260,7 +1702,7 @@
                         alert('网络请求失败，请检查连接');
                     } finally {
                         // 4. 释放按钮锁定（虽然按钮已经消失了，但逻辑上要释放）
-                        isOperatingMap.value[index] = false;
+                        isOperatingMap.value[id] = false;
                     }
                 };
 
@@ -1471,12 +1913,16 @@
                         if (!data.Notification) {
                             data.Notification = {
                                 email_enabled: true, email: '', host: '', port: 465, secure: 'ssl', username: '', password: '',
-                                telegram: { enabled: false, token: '', chat_id: '', proxy_type: 'none', proxy_url: '', proxy_ip: '', proxy_port: '', proxy_user: '', proxy_pass: '' },
+                                telegram: { enabled: false, token: '', chat_id: '', interval: 60, proxy_type: 'none', proxy_url: '', proxy_ip: '', proxy_port: '', proxy_user: '', proxy_pass: '' },
                                 webhook: { enabled: false, url: '', method: 'GET' }
                             };
                         } else {
                             if (typeof data.Notification.email_enabled === 'undefined') data.Notification.email_enabled = true;
-                            if (!data.Notification.telegram) data.Notification.telegram = { enabled: false, token: '', chat_id: '', proxy_type: 'none', proxy_url: '', proxy_ip: '', proxy_port: '', proxy_user: '', proxy_pass: '' };
+                            if (!data.Notification.telegram) {
+                                data.Notification.telegram = { enabled: false, token: '', chat_id: '', interval: 60, proxy_type: 'none', proxy_url: '', proxy_ip: '', proxy_port: '', proxy_user: '', proxy_pass: '' };
+                            } else if (typeof data.Notification.telegram.interval === 'undefined' || data.Notification.telegram.interval === null || data.Notification.telegram.interval === '') {
+                                data.Notification.telegram.interval = 60;
+                            }
                             if (!data.Notification.webhook) {
                                 data.Notification.webhook = { enabled: false, url: '', method: 'GET', request_type: 'JSON', headers: '', body: '' };
                             } else {
@@ -1494,13 +1940,41 @@
 
 
 
+                const showToast = (message, type = 'success', duration = 10000) => {
+                    if (toastTimer) clearTimeout(toastTimer);
+                    toast.value = { visible: true, message, type };
+                    toastTimer = setTimeout(() => {
+                        toast.value.visible = false;
+                        toastTimer = null;
+                    }, duration);
+                };
+
+                const hideToast = () => {
+                    if (toastTimer) {
+                        clearTimeout(toastTimer);
+                        toastTimer = null;
+                    }
+                    toast.value.visible = false;
+                };
+
                 const saveConfig = async () => {
-                    if (!config.value) return;
+                    if (!config.value || savingConfig.value) return;
+                    savingConfig.value = true;
                     try {
                         const res = await fetch('?action=save_config', { method: 'POST', body: JSON.stringify(config.value) });
                         const data = await res.json();
-                        if (data.success) { alert('配置已保存'); fetchData(); } else { alert('保存失败'); }
-                    } catch (e) { alert('保存请求失败'); }
+                        if (data.success) {
+                            showToast('配置已保存', 'success', 10000);
+                            fetchData();
+                            fetchLogs();
+                        } else {
+                            showToast(data.message || '保存失败', 'error', 10000);
+                        }
+                    } catch (e) {
+                        showToast('保存请求失败', 'error', 10000);
+                    } finally {
+                        savingConfig.value = false;
+                    }
                 };
 
                 // 获取系统日志 (带Tab参数)
@@ -1576,12 +2050,66 @@
                     } catch (e) { alert('发送请求失败'); } finally { testingWebhook.value = false; }
                 };
 
-                const addAccount = () => {
+                const addAccount = async () => {
                     if (!config.value.Accounts) config.value.Accounts = [];
                     config.value.Accounts.push({ AccessKeyId: '', AccessKeySecret: '', maxTraffic: 200, regionId: '', instanceId: '', remark: '', siteType: 'china', schedule: { enabled: false, startTime: '', stopTime: '' } });
+                    await nextTick();
+                    const bodyEl = document.getElementById('instance-modal-body');
+                    if (bodyEl) bodyEl.scrollTo({ top: bodyEl.scrollHeight, behavior: 'smooth' });
                 };
 
-                const removeAccount = (index) => { if (confirm('确定删除该账号配置？')) config.value.Accounts.splice(index, 1); };
+                const openInstanceModal = async (targetAccountId = null) => {
+                    if (!config.value) await fetchConfig();
+                    editingTargetId.value = targetAccountId;
+                    showInstanceModal.value = true;
+                    document.body.style.overflow = 'hidden';
+                    await nextTick();
+                    const overlayEl = document.getElementById('instance-modal-overlay');
+                    if (overlayEl) overlayEl.focus({ preventScroll: true });
+                    if (targetAccountId) {
+                        const el = document.getElementById('instance-card-' + targetAccountId);
+                        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                };
+
+                const closeInstanceModal = () => {
+                    showInstanceModal.value = false;
+                    editingTargetId.value = null;
+                    regionSearchFocus.value = -1;
+                    document.body.style.overflow = '';
+                };
+
+                const saveSingleAccount = async (idx) => {
+                    const acc = config.value?.Accounts?.[idx];
+                    if (!acc || savingAccountMap.value[idx]) return;
+                    if (!acc.AccessKeyId || !acc.regionId) {
+                        showToast('请先填写 AccessKey ID 和 Region ID', 'error', 6000);
+                        return;
+                    }
+                    savingAccountMap.value[idx] = true;
+                    try {
+                        const res = await fetch('?action=save_account', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ id: acc.id, account: acc })
+                        });
+                        const data = await res.json();
+                        if (data.success) {
+                            if (data.id && !acc.id) acc.id = data.id;
+                            showToast(`实例 ${idx + 1} 已保存`, 'success', 6000);
+                            fetchData();
+                            fetchLogs();
+                        } else {
+                            showToast(data.message || '保存实例失败', 'error', 6000);
+                        }
+                    } catch (e) {
+                        showToast('保存实例请求失败', 'error', 6000);
+                    } finally {
+                        savingAccountMap.value[idx] = false;
+                    }
+                };
+
+                const removeAccount = (index) => { if (confirm('确定移除该实例配置？（需点击“保存所有配置”生效）')) config.value.Accounts.splice(index, 1); };
 
                 const getInstanceStatusColor = (status) => {
                     const map = { 'Running': 'text-green-500', 'Stopped': 'text-red-500', 'Starting': 'text-yellow-500', 'Stopping': 'text-yellow-500' };
@@ -1594,15 +2122,18 @@
 
                 onUnmounted(() => {
                     stopLogPolling();
+                    if (toastTimer) clearTimeout(toastTimer);
+                    document.body.style.overflow = '';
                 });
 
                 return {
                     statusData, loading, isAdmin, checkingLogin, showLoginModal, passwordInput, config, initialized, loadingCheckInit, setupData, criticalError,
                     regionSearchFocus, aliyunRegions, refreshingMap, systemLogs, cronWarning,
                     showChartModal, chartLoading, chartMode, currentChartAccount, openChart, closeChart, switchChartMode, isChartEmpty,
-                    isOperatingMap,
+                    isOperatingMap, draggingCardId, dragOverCardId, dragArmedCardId,
+                    armCardDrag, disarmCardDrag, onCardDragStart, onCardDragOver, onCardDragLeave, onCardDrop, onCardDragEnd,
                     toggleInstance,
-                    toggleAdmin, performLogin, saveConfig, sendTestEmail, sendingEmail, addAccount, removeAccount, getInstanceStatusColor, performSetup, refreshSingle, fetchLogs,
+                    toggleAdmin, performLogin, saveConfig, savingConfig, showInstanceModal, openInstanceModal, closeInstanceModal, saveSingleAccount, savingAccountMap, editingTargetId, toast, hideToast, sendTestEmail, sendingEmail, addAccount, removeAccount, getInstanceStatusColor, performSetup, refreshSingle, fetchLogs,
                     currentLogTab, clearLogs, logAutoRefresh,
                     currentNotifyTab, testingTelegram, testingWebhook, sendTestTelegram, sendTestWebhook
                 };
