@@ -214,7 +214,7 @@
             }
         }
 
-        /* 实例管理弹窗顶部导航按钮（悬停微亮、移出恢复） */
+        /* 实例管理弹窗顶部导航按钮（默认白底灰框，悬停浅灰，移出恢复） */
         .modal-nav-btn {
             box-sizing: border-box;
             display: inline-flex;
@@ -223,34 +223,35 @@
             gap: 6px;
             padding: 7px 14px;
             font-size: 12px;
-            font-weight: 600;
+            font-weight: 500;
             border-radius: 10px;
-            border: 1px solid rgba(19, 28, 41, 0.14);
-            background: #eef1f5;
+            border: 1px solid rgba(19, 28, 41, 0.18);
+            background: #ffffff;
             color: #343b45;
             cursor: pointer;
             white-space: nowrap;
-            transition: all 0.18s ease;
+            transition: all 0.15s ease;
         }
 
         .modal-nav-btn:hover:not(:disabled) {
-            background: #ffffff;
+            background: #f5f7fa;
             color: #101318;
-            border-color: rgba(19, 28, 41, 0.24);
-            box-shadow: 0 2px 8px rgba(16, 24, 40, 0.08);
+            border-color: rgba(19, 28, 41, 0.28);
         }
 
-        .modal-nav-btn.modal-nav-btn-primary {
-            background: #2c2f36;
+        .modal-nav-btn.modal-nav-btn-emerald {
+            border: 1px solid #074c39;
+            background: linear-gradient(145deg, #11825c 0%, #095843 100%);
             color: #ffffff;
-            border-color: #2c2f36;
+            font-weight: 600;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 2px 6px rgba(6, 73, 56, 0.24);
         }
 
-        .modal-nav-btn.modal-nav-btn-primary:hover:not(:disabled) {
-            background: #434852;
+        .modal-nav-btn.modal-nav-btn-emerald:hover:not(:disabled) {
+            background: linear-gradient(145deg, #149469 0%, #0b684f 100%);
             color: #ffffff;
-            border-color: #434852;
-            box-shadow: 0 4px 12px rgba(16, 24, 40, 0.18);
+            border-color: #095b45;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 3px 8px rgba(6, 73, 56, 0.3);
         }
 
         .modal-nav-btn:disabled {
@@ -451,6 +452,47 @@
             white-space: nowrap;
         }
 
+        /* 导出/导入/保存 按钮组合（无外框，与右侧按钮拉开间距） */
+        .modal-btn-group-box {
+            display: inline-flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-right: 10px;
+        }
+
+        .instance-io-group-box {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin-right: 8px;
+        }
+
+        /* 实例表格行拖拽排序 */
+        .instance-name-drag-cell {
+            font-weight: 700;
+            color: #1c1c1e;
+            user-select: none;
+        }
+
+        .instance-name-drag-cell.can-drag {
+            cursor: grab;
+        }
+
+        .instance-name-drag-cell.can-drag:active {
+            cursor: grabbing;
+        }
+
+        .instance-table tbody tr.instance-summary-row.is-dragging {
+            opacity: 0.48;
+            background: #f1f5f9;
+        }
+
+        .instance-table tbody tr.instance-summary-row.is-drag-over td {
+            border-top: 2px dashed #10b981;
+            background: #ecfdf5;
+        }
+
         /* 实例管理弹窗顶部栏 */
         .modal-header-bar {
             display: flex;
@@ -563,27 +605,13 @@
                 <div>
                     <div class="flex items-center justify-between gap-2 mb-4">
                         <div class="flex items-center gap-1.5 min-w-0">
-                            <button v-if="isAdmin && statusData.length > 1" type="button"
-                                @mousedown="armCardDrag(item.id)" @mouseup="disarmCardDrag"
-                                class="drag-handle-btn p-1 -ml-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-white/60 transition-colors shrink-0"
-                                title="按住拖动调整顺序">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24"
-                                    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                    stroke-linejoin="round" class="lucide lucide-grip-vertical drag-handle"
-                                    aria-hidden="true">
-                                    <circle cx="9" cy="12" r="1"></circle>
-                                    <circle cx="9" cy="5" r="1"></circle>
-                                    <circle cx="9" cy="19" r="1"></circle>
-                                    <circle cx="15" cy="12" r="1"></circle>
-                                    <circle cx="15" cy="5" r="1"></circle>
-                                    <circle cx="15" cy="19" r="1"></circle>
-                                </svg>
-                            </button>
                             <span
+                                @mousedown="isAdmin && statusData.length > 1 && armCardDrag(item.id)"
+                                @mouseup="disarmCardDrag"
+                                :class="{ 'drag-handle-btn select-none': isAdmin && statusData.length > 1 }"
+                                :title="isAdmin && statusData.length > 1 ? '按住拖动调整顺序' : ''"
                                 class="px-2 py-1 bg-gray-100/60 rounded-lg text-[10px] font-bold tracking-wider text-gray-500 uppercase border border-white/50 whitespace-nowrap shrink-0">{{
                                 item.regionName }}</span>
-                            <span class="text-[10px] text-gray-400 whitespace-nowrap truncate">{{ item.lastUpdated ? item.lastUpdated.split(' ')[1] :
-                                '' }} 更新</span>
                         </div>
 
                         <div class="flex items-center justify-end shrink-0 ml-auto" style="gap: 2px;">
@@ -641,10 +669,6 @@
                         <span class="text-sm font-bold" :class="getInstanceStatusColor(item.instanceStatus)">{{
                             item.instanceStatus }}</span>
                     </div>
-                    <div class="flex justify-between items-center">
-                        <span class="text-sm font-medium text-gray-500">账号</span>
-                        <span class="text-sm font-medium text-[#1C1C1E] font-mono">{{ item.account }}</span>
-                    </div>
                     <div v-if="isAdmin && item.cost && item.cost.enabled" class="flex justify-between items-center">
                         <span class="text-sm font-medium text-gray-500">本月费用</span>
                         <span v-if="!item.cost.error" class="text-xs font-medium">
@@ -663,6 +687,47 @@
                     <div v-if="item.remark" class="flex justify-between items-center">
                         <span class="text-sm font-medium text-gray-500">备注</span>
                         <span class="text-sm font-medium text-[#1C1C1E]">{{ item.remark }}</span>
+                    </div>
+                    <div v-if="isAdmin" class="flex justify-between items-center">
+                        <span class="text-sm font-medium text-gray-500">IP地址</span>
+                        <div class="flex items-center gap-1">
+                            <span class="text-sm font-medium text-[#1C1C1E] font-mono">{{ formatCardIp(item) }}</span>
+                            <template v-if="item.publicIp">
+                                <button type="button" @click="toggleIpVisibility(item.id)"
+                                    class="p-1 rounded-md text-gray-400 hover:text-[#1C1C1E] hover:bg-white/70 transition-colors flex items-center justify-center"
+                                    :title="revealedIpMap[item.id] ? '隐藏IP' : '显示完整IP'">
+                                    <svg v-if="!revealedIpMap[item.id]" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
+                                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+                                        <circle cx="12" cy="12" r="3"/>
+                                    </svg>
+                                    <svg v-else xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
+                                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+                                        <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+                                        <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+                                        <path d="m2 2 20 20"/>
+                                    </svg>
+                                </button>
+                                <button type="button" @click="copyPublicIp(item.publicIp)"
+                                    class="p-1 rounded-md text-gray-400 hover:text-blue-600 hover:bg-white/70 transition-colors flex items-center justify-center"
+                                    title="复制IP">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
+                                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+                                        <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+                                    </svg>
+                                </button>
+                            </template>
+                        </div>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-sm font-medium text-gray-500">更新时间</span>
+                        <span class="text-sm font-medium text-gray-400 font-mono">{{ item.lastUpdated ? item.lastUpdated.split(' ')[1] : '-' }}</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-sm font-medium text-gray-500">账号</span>
+                        <span class="text-sm font-medium text-[#1C1C1E] font-mono">{{ item.account }}</span>
                     </div>
                     <div class="flex justify-between items-center">
                         <span class="text-xs font-medium text-gray-400">当前阈值</span>
@@ -1362,16 +1427,45 @@
                         <span class="modal-header-badge">共 {{ config.Accounts.length }} 个实例</span>
                     </div>
                     <div class="modal-header-actions">
-                        <button @click="saveConfig" :disabled="savingConfig"
-                            class="tap-effect modal-nav-btn">
-                            {{ savingConfig ? '保存中...' : '保存所有配置' }}
-                        </button>
+                        <div class="modal-btn-group-box">
+                            <button type="button" @click="exportAllAccounts"
+                                class="tap-effect modal-nav-btn">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink: 0;">
+                                    <path d="M4 15V18C4 19.1046 4.89543 20 6 20H18C19.1046 20 20 19.1046 20 18V15H4Z" fill="#EDE9FE"/>
+                                    <path d="M4 15V18C4 19.1046 4.89543 20 6 20H18C19.1046 20 20 19.1046 20 18V15" stroke="#7C3AED" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                    <path d="M12 15V4M12 4L8 8M12 4L16 8" stroke="#7C3AED" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                                导出所有配置
+                            </button>
+                            <button type="button" @click="triggerImportAllAccounts"
+                                class="tap-effect modal-nav-btn">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink: 0;">
+                                    <path d="M4 15V18C4 19.1046 4.89543 20 6 20H18C19.1046 20 20 19.1046 20 18V15H4Z" fill="#DBEAFE"/>
+                                    <path d="M4 15V18C4 19.1046 4.89543 20 6 20H18C19.1046 20 20 19.1046 20 18V15" stroke="#2563EB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                    <path d="M12 4V15M12 15L8 11M12 15L16 11" stroke="#2563EB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                                导入所有配置
+                            </button>
+                            <button @click="saveConfig" :disabled="savingConfig"
+                                class="tap-effect modal-nav-btn">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink: 0;">
+                                    <path d="M19 21H5C3.89543 21 3 20.1046 3 19V5C3 3.89543 3.89543 3 5 3H16L21 8V19C21 20.1046 20.1046 21 19 21Z" fill="#A7F3D0" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                    <path d="M17 21V13H7V21" fill="#ECFDF5" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                    <path d="M7 3V8H15V3" fill="#ECFDF5" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                                {{ savingConfig ? '保存中...' : '保存所有配置' }}
+                            </button>
+                        </div>
                         <button @click="addAccount"
                             class="tap-effect modal-nav-btn">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink: 0;">
+                                <rect x="3" y="3" width="18" height="18" rx="4" fill="#DBEAFE" stroke="#2563EB" stroke-width="2" stroke-linejoin="round"/>
+                                <path d="M12 8V16M8 12H16" stroke="#2563EB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
                             添加实例
                         </button>
                         <button @click="closeInstanceModal"
-                            class="tap-effect modal-nav-btn">
+                            class="tap-effect modal-nav-btn modal-nav-btn-emerald">
                             关闭
                         </button>
                     </div>
@@ -1395,7 +1489,7 @@
                                             </svg>
                                         </button>
                                     </th>
-                                    <th>实例名称</th>
+                                    <th>序号</th>
                                     <th>Instance ID</th>
                                     <th>Region ID</th>
                                     <th>AccessKey ID</th>
@@ -1426,7 +1520,17 @@
                                     </td>
                                 </tr>
                                 <template v-for="(acc, idx) in config.Accounts" :key="acc.id || ('new-' + idx)">
-                                    <tr class="instance-summary-row">
+                                    <tr class="instance-summary-row"
+                                        :draggable="config.Accounts.length > 1 && dragArmedRowIdx === idx"
+                                        @dragstart="onRowDragStart($event, idx)"
+                                        @dragover="onRowDragOver($event, idx)"
+                                        @dragleave="onRowDragLeave(idx)"
+                                        @drop="onRowDrop($event, idx)"
+                                        @dragend="onRowDragEnd"
+                                        :class="{
+                                            'is-dragging': draggingRowIdx === idx,
+                                            'is-drag-over': dragOverRowIdx === idx && draggingRowIdx !== idx
+                                        }">
                                         <td>
                                             <button type="button"
                                                 @click="toggleAccountExpand(acc, idx)"
@@ -1438,7 +1542,11 @@
                                                 </svg>
                                             </button>
                                         </td>
-                                        <td style="font-weight: 700; color: #1c1c1e;">实例 {{ idx + 1 }}</td>
+                                        <td class="instance-name-drag-cell"
+                                            :class="{ 'can-drag': config.Accounts.length > 1 }"
+                                            :title="config.Accounts.length > 1 ? '按住拖动可调整顺序' : ''"
+                                            @mousedown="armRowDrag(idx)"
+                                            @mouseup="disarmRowDrag">{{ idx + 1 }}</td>
                                         <td style="font-family: monospace; color: #374151;">{{ acc.instanceId || '-' }}</td>
                                         <td :title="acc.regionId || ''" style="color: #4b5563;">{{ getRegionName(acc.regionId) }}</td>
                                         <td style="font-family: monospace; color: #4b5563;">{{ maskAccessKey(acc.AccessKeyId) }}</td>
@@ -1456,7 +1564,7 @@
                                         <td>
                                             <div class="flex items-center justify-end">
                                                 <button @click="removeAccount(idx)"
-                                                    class="instance-save-btn instance-remove-btn">移除</button>
+                                                    class="instance-save-btn instance-remove-btn">删除</button>
                                             </div>
                                         </td>
                                     </tr>
@@ -1466,16 +1574,25 @@
                                                 :class="editingTargetId && acc.id === editingTargetId ? 'instance-card-highlight' : ''"
                                                 style="max-width: 672px; width: 100%; margin: 0 auto;"
                                                 class="p-5 bg-white rounded-[28px] border border-gray-100 relative transition-colors shadow-sm">
-                        <div class="absolute top-3 right-4 flex items-center gap-2">
-                            <button @click="removeAccount(idx)"
-                                class="instance-save-btn instance-remove-btn">移除</button>
-                            <button @click="saveSingleAccount(idx)" :disabled="savingAccountMap[idx]"
-                                class="instance-save-btn">
-                                {{ savingAccountMap[idx] ? '保存中...' : '保存' }}
-                            </button>
+                        <div class="flex items-center justify-between gap-2" style="min-height: 40px; margin-bottom: 4px;">
+                            <h3 class="text-sm font-bold uppercase tracking-widest text-gray-400" style="margin: 0;">实例 {{ idx + 1 }}</h3>
+                            <div class="flex items-center gap-2">
+                                <div class="instance-io-group-box">
+                                    <button type="button" @click="triggerImportSingleAccount(idx)"
+                                        class="instance-save-btn instance-remove-btn"
+                                        style="color: #343b45;">导入</button>
+                                    <button type="button" @click="exportSingleAccount(idx)"
+                                        class="instance-save-btn instance-remove-btn"
+                                        style="color: #343b45;">导出</button>
+                                </div>
+                                <button @click="removeAccount(idx)"
+                                    class="instance-save-btn instance-remove-btn">删除</button>
+                                <button @click="saveSingleAccount(idx)" :disabled="savingAccountMap[idx]"
+                                    class="instance-save-btn">
+                                    {{ savingAccountMap[idx] ? '保存中...' : '保存' }}
+                                </button>
+                            </div>
                         </div>
-
-                        <h3 class="text-sm font-bold uppercase tracking-widest text-gray-400 mb-2">实例 {{ idx + 1 }}</h3>
 
                         <div class="grid grid-cols-1 md:grid-cols-2" style="row-gap: 8px; column-gap: 16px;">
                             <div class="space-y-1">
@@ -1537,7 +1654,7 @@
                             </div>
                             <div class="space-y-1">
                                 <label class="text-xs font-medium text-gray-500 ml-2">备注 <span class="text-gray-400">(可选)</span></label>
-                                <input v-model="acc.remark" placeholder="为该实例添加备注说明"
+                                <input v-model="acc.remark" placeholder="留空则保存时自动填充区域名称"
                                     class="w-full glass-input rounded-xl px-4 py-2 text-sm">
                             </div>
                         </div>
@@ -1581,9 +1698,151 @@
                 </div>
             </div>
         </div>
+
+        <!-- 剪贴板权限兜底粘贴弹窗 -->
+        <div v-if="showPasteModal"
+            tabindex="-1"
+            @keydown.esc="closePasteModal"
+            @click.self="closePasteModal"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm p-4 outline-none">
+            <div class="w-full bg-white border border-gray-200 p-5 shadow-2xl"
+                style="max-width: 520px; border-radius: 20px;">
+                <h4 class="text-base font-bold text-[#1C1C1E] mb-2">粘贴实例 YAML 配置</h4>
+                <p class="text-xs text-gray-500 mb-3">浏览器未授予直接读取剪贴板权限，请按 Ctrl+V 将 YAML 配置粘贴到下方后点击确认导入：</p>
+                <textarea id="paste-yaml-textarea" v-model="pasteYamlText" rows="8" placeholder="在此粘贴单实例 YAML 配置..."
+                    class="w-full glass-input rounded-xl p-3 text-xs font-mono mb-4"
+                    style="resize: vertical;"></textarea>
+                <div class="flex items-center justify-end gap-2">
+                    <button type="button" @click="closePasteModal" class="tap-effect modal-nav-btn">取消</button>
+                    <button type="button" @click="confirmPasteImport" class="tap-effect modal-nav-btn modal-nav-btn-emerald">确认导入</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 删除实例确认弹窗 -->
+        <div v-if="deleteConfirmTarget !== null"
+            id="delete-confirm-modal"
+            tabindex="-1"
+            @keydown.esc="cancelDeleteAccount"
+            @click.self="cancelDeleteAccount"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm p-4 outline-none">
+            <div class="w-full bg-white border border-gray-200 p-6 shadow-2xl"
+                style="max-width: 440px; border-radius: 20px;">
+                <h4 class="text-base font-bold text-[#1C1C1E] mb-2">确认删除实例</h4>
+                <p class="text-xs text-gray-500 mb-3">确定要从数据库中删除以下实例吗？此操作会同步清理该实例的流量统计与账单缓存。</p>
+                <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 12px; padding: 12px 14px; margin-bottom: 20px; color: #dc2626; font-size: 13px; line-height: 1.8;">
+                    <div><span style="font-weight: 600;">实例序号：</span>实例 {{ deleteConfirmTarget.index + 1 }}</div>
+                    <div><span style="font-weight: 600;">Instance ID：</span><span style="font-family: monospace;">{{ deleteConfirmTarget.acc.instanceId || '-' }}</span></div>
+                    <div><span style="font-weight: 600;">Region ID：</span>{{ deleteConfirmTarget.acc.regionId ? (getRegionName(deleteConfirmTarget.acc.regionId) + ' (' + deleteConfirmTarget.acc.regionId + ')') : '-' }}</div>
+                </div>
+                <div class="flex items-center justify-end gap-2">
+                    <button id="delete-confirm-cancel-btn"
+                        type="button"
+                        @click="cancelDeleteAccount"
+                        :disabled="removingAccount"
+                        class="tap-effect modal-nav-btn outline-none">
+                        取消
+                    </button>
+                    <button type="button"
+                        @click="confirmDeleteAccount"
+                        :disabled="removingAccount"
+                        class="tap-effect modal-nav-btn"
+                        style="color: #ef4444; font-weight: 600;">
+                        {{ removingAccount ? '删除中...' : '删除' }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 实例开关机确认弹窗 -->
+        <div v-if="instanceActionConfirmTarget !== null"
+            id="instance-action-confirm-modal"
+            tabindex="-1"
+            @keydown.esc="cancelInstanceAction"
+            @click.self="cancelInstanceAction"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm p-4 outline-none">
+            <div class="w-full bg-white border border-gray-200 p-6 shadow-2xl"
+                style="max-width: 440px; border-radius: 20px;">
+                <h4 class="text-base font-bold text-[#1C1C1E] mb-2">
+                    {{ instanceActionConfirmTarget.action === 'Stop' ? '确认关机实例' : '确认开机实例' }}
+                </h4>
+                <p class="text-xs text-gray-500 mb-3">
+                    {{ instanceActionConfirmTarget.action === 'Stop'
+                        ? '确定要关闭以下实例吗？关机将按照全局配置中的停机模式执行。'
+                        : '确定要启动以下实例吗？' }}
+                </p>
+                <div :style="instanceActionConfirmTarget.action === 'Stop'
+                        ? 'background: #fef2f2; border: 1px solid #fecaca; border-radius: 12px; padding: 12px 14px; margin-bottom: 20px; color: #dc2626; font-size: 13px; line-height: 1.8;'
+                        : 'background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 12px; padding: 12px 14px; margin-bottom: 20px; color: #059669; font-size: 13px; line-height: 1.8;'">
+                    <div><span style="font-weight: 600;">区域：</span>{{ instanceActionConfirmTarget.item.regionName }}</div>
+                    <div><span style="font-weight: 600;">备注：</span>{{ instanceActionConfirmTarget.item.remark || '-' }}</div>
+                    <div><span style="font-weight: 600;">账号：</span><span style="font-family: monospace;">{{ instanceActionConfirmTarget.item.account }}</span></div>
+                    <div v-if="instanceActionConfirmTarget.action === 'Stop' && config">
+                        <span style="font-weight: 600;">停机模式：</span>{{ config.shutdown_mode === 'StopCharging' ? '停机不收费 (StopCharging)' : '普通停机收费 (KeepCharging)' }}
+                    </div>
+                </div>
+                <div class="flex items-center justify-end gap-2">
+                    <button id="instance-action-cancel-btn"
+                        type="button"
+                        @click="cancelInstanceAction"
+                        :disabled="executingInstanceAction"
+                        class="tap-effect modal-nav-btn outline-none">
+                        取消
+                    </button>
+                    <button type="button"
+                        @click="confirmInstanceAction"
+                        :disabled="executingInstanceAction"
+                        class="tap-effect modal-nav-btn"
+                        :class="{ 'modal-nav-btn-emerald': instanceActionConfirmTarget.action === 'Start' }"
+                        :style="instanceActionConfirmTarget.action === 'Stop' ? 'color: #ef4444; font-weight: 600;' : 'font-weight: 600;'">
+                        {{ executingInstanceAction
+                            ? (instanceActionConfirmTarget.action === 'Stop' ? '关机中...' : '开机中...')
+                            : (instanceActionConfirmTarget.action === 'Stop' ? '确认关机' : '确认开机') }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 通用确认弹窗（清空日志 / 测试邮件等） -->
+        <div v-if="confirmDialogState !== null"
+            id="generic-confirm-modal"
+            tabindex="-1"
+            @keydown.esc="cancelConfirmDialog"
+            @click.self="cancelConfirmDialog"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm p-4 outline-none">
+            <div class="w-full bg-white border border-gray-200 p-6 shadow-2xl"
+                style="max-width: 440px; border-radius: 20px;">
+                <h4 class="text-base font-bold text-[#1C1C1E] mb-2">{{ confirmDialogState.title }}</h4>
+                <p class="text-xs text-gray-500 mb-3">{{ confirmDialogState.message }}</p>
+                <div v-if="confirmDialogState.detail"
+                    :style="confirmDialogState.tone === 'danger'
+                        ? 'background: #fef2f2; border: 1px solid #fecaca; border-radius: 12px; padding: 12px 14px; margin-bottom: 20px; color: #dc2626; font-size: 13px; line-height: 1.8;'
+                        : 'background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; padding: 12px 14px; margin-bottom: 20px; color: #2563eb; font-size: 13px; line-height: 1.8;'">
+                    {{ confirmDialogState.detail }}
+                </div>
+                <div class="flex items-center justify-end gap-2">
+                    <button id="generic-confirm-cancel-btn"
+                        type="button"
+                        @click="cancelConfirmDialog"
+                        :disabled="confirmDialogBusy"
+                        class="tap-effect modal-nav-btn outline-none">
+                        取消
+                    </button>
+                    <button type="button"
+                        @click="acceptConfirmDialog"
+                        :disabled="confirmDialogBusy"
+                        class="tap-effect modal-nav-btn"
+                        :class="{ 'modal-nav-btn-emerald': confirmDialogState.tone !== 'danger' }"
+                        :style="confirmDialogState.tone === 'danger' ? 'color: #ef4444; font-weight: 600;' : 'font-weight: 600;'">
+                        {{ confirmDialogBusy ? (confirmDialogState.busyText || '处理中...') : (confirmDialogState.confirmText || '确认') }}
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script src="vue.global.prod.js"></script>
+    <script src="js-yaml.min.js"></script>
     <script>
         const { createApp, ref, onMounted, onUnmounted, computed, nextTick } = Vue;
 
@@ -1602,6 +1861,15 @@
                 const savingAccountMap = ref({});
                 const expandedAccountMap = ref({});
                 const refreshingInstanceTable = ref(false);
+                const showPasteModal = ref(false);
+                const pasteTargetIdx = ref(-1);
+                const pasteYamlText = ref('');
+                const deleteConfirmTarget = ref(null);
+                const removingAccount = ref(false);
+                const instanceActionConfirmTarget = ref(null);
+                const executingInstanceAction = ref(false);
+                const confirmDialogState = ref(null);
+                const confirmDialogBusy = ref(false);
                 const editingTargetId = ref(null);
                 const toast = ref({ visible: false, message: '', type: 'success' });
                 let toastTimer = null;
@@ -1616,6 +1884,9 @@
                 const dragOverCardId = ref(null);
                 const dragArmedCardId = ref(null);
                 const savingOrder = ref(false);
+                const draggingRowIdx = ref(null);
+                const dragOverRowIdx = ref(null);
+                const dragArmedRowIdx = ref(null);
 
                 // 日志相关
                 const systemLogs = ref([]);
@@ -1713,6 +1984,27 @@
                     }
                 };
 
+                const openConfirmDialog = async (opts) => {
+                    confirmDialogState.value = opts;
+                    await nextTick();
+                    const cancelBtn = document.getElementById('generic-confirm-cancel-btn');
+                    if (cancelBtn) cancelBtn.focus();
+                };
+                const cancelConfirmDialog = () => {
+                    if (confirmDialogBusy.value) return;
+                    confirmDialogState.value = null;
+                };
+                const acceptConfirmDialog = async () => {
+                    if (!confirmDialogState.value || confirmDialogBusy.value) return;
+                    confirmDialogBusy.value = true;
+                    try {
+                        await confirmDialogState.value.onConfirm();
+                    } finally {
+                        confirmDialogBusy.value = false;
+                        confirmDialogState.value = null;
+                    }
+                };
+
                 const performSetup = async () => {
                     try {
                         const res = await fetch('?action=setup', {
@@ -1721,13 +2013,13 @@
                         });
                         const data = await res.json();
                         if (data.success) {
-                            alert('系统初始化成功！');
-                            location.reload();
+                            showToast('系统初始化成功！即将刷新...', 'success', 3000);
+                            setTimeout(() => location.reload(), 600);
                         } else {
-                            alert('初始化失败: ' + (data.message || '未知错误'));
+                            showToast('初始化失败: ' + (data.message || '未知错误'), 'error', 6000);
                         }
                     } catch (e) {
-                        alert('网络请求失败');
+                        showToast('网络请求失败', 'error', 5000);
                     }
                 };
 
@@ -1877,14 +2169,26 @@
                 };
 
                 const toggleInstance = async (id, action) => {
-                    const actionText = action === 'Start' ? '开机' : '关机';
+                    const targetItem = statusData.value.find(item => item.id === id);
+                    if (!targetItem) return;
+                    instanceActionConfirmTarget.value = { item: targetItem, action };
+                    await nextTick();
+                    const cancelBtn = document.getElementById('instance-action-cancel-btn');
+                    if (cancelBtn) cancelBtn.focus();
+                };
 
-                    if (!confirm(`确定要${actionText}该实例吗？`)) {
-                        isOperatingMap.value[id] = false;
-                        return;
-                    }
+                const cancelInstanceAction = () => {
+                    if (executingInstanceAction.value) return;
+                    instanceActionConfirmTarget.value = null;
+                };
 
-                    // 1. 设置锁定状态
+                const confirmInstanceAction = async () => {
+                    const target = instanceActionConfirmTarget.value;
+                    if (!target || executingInstanceAction.value) return;
+                    const { item, action } = target;
+                    const id = item.id;
+
+                    executingInstanceAction.value = true;
                     isOperatingMap.value[id] = true;
 
                     try {
@@ -1902,25 +2206,21 @@
                         const data = await res.json();
 
                         if (data.success) {
-                            // 2. 成功：将状态设为 'Pending'
-                            // 注意：HTML 中 v-if 判断了只有 Running 或 Stopped 才显示按钮
-                            // 所以当状态变为 Pending 时，按钮会自动消失
-                            const targetItem = statusData.value.find(item => item.id === id);
+                            const targetItem = statusData.value.find(x => x.id === id);
                             if (targetItem) {
                                 targetItem.instanceStatus = 'Pending';
                             }
-
-                            // 3. 提示用户操作完成，按钮已消失
-                            alert('操作完成，请刷新页面查看最新状态');
+                            instanceActionConfirmTarget.value = null;
+                            showToast('操作指令已发送，请稍后刷新查看最新状态', 'success', 5000);
+                            fetchLogs();
                         } else {
-                            // 失败：弹出错误信息
-                            alert(data.message || '操作失败，请检查日志');
+                            showToast(data.message || '操作失败，请检查日志', 'error', 6000);
                         }
                     } catch (e) {
                         console.error(e);
-                        alert('网络请求失败，请检查连接');
+                        showToast('网络请求失败，请检查连接', 'error', 6000);
                     } finally {
-                        // 4. 释放按钮锁定（虽然按钮已经消失了，但逻辑上要释放）
+                        executingInstanceAction.value = false;
                         isOperatingMap.value[id] = false;
                     }
                 };
@@ -2110,10 +2410,10 @@
                             fetchConfig();
                             startLogPolling();
                         } else {
-                            alert(data.message || '登录失败');
+                            showToast(data.message || '登录失败', 'error', 5000);
                         }
                     } catch (e) {
-                        alert('登录请求失败');
+                        showToast('登录请求失败', 'error', 5000);
                     }
                 };
 
@@ -2178,12 +2478,14 @@
 
                 const saveConfig = async () => {
                     if (!config.value || savingConfig.value) return;
+                    (config.value.Accounts || []).forEach(fillDefaultRemark);
                     savingConfig.value = true;
                     try {
                         const res = await fetch('?action=save_config', { method: 'POST', body: JSON.stringify(config.value) });
                         const data = await res.json();
                         if (data.success) {
                             showToast('配置已保存', 'success', 10000);
+                            fetchConfig();
                             fetchData();
                             fetchLogs();
                         } else {
@@ -2209,18 +2511,34 @@
                 };
 
                 // 清空日志
-                const clearLogs = async () => {
-                    if (!confirm(`确定清空"${currentLogTab.value === 'action' ? '动作' : '心跳'}"日志吗？`)) return;
-                    try {
-                        const res = await fetch('?action=clear_logs', {
-                            method: 'POST',
-                            body: JSON.stringify({ tab: currentLogTab.value })
-                        });
-                        const data = await res.json();
-                        if (data.success) {
-                            fetchLogs();
+                const clearLogs = () => {
+                    const tabLabel = currentLogTab.value === 'action' ? '动作' : '心跳';
+                    openConfirmDialog({
+                        title: '确认清空日志',
+                        message: `确定清空所有“${tabLabel}”日志吗？清空后无法恢复。`,
+                        detail: `日志类型：${tabLabel}日志`,
+                        tone: 'danger',
+                        confirmText: '确认清空',
+                        busyText: '清空中...',
+                        onConfirm: async () => {
+                            try {
+                                const res = await fetch('?action=clear_logs', {
+                                    method: 'POST',
+                                    body: JSON.stringify({ tab: currentLogTab.value })
+                                });
+                                const data = await res.json();
+                                if (data.success) {
+                                    showToast(`${tabLabel}日志已清空`, 'success', 3000);
+                                    fetchLogs();
+                                } else {
+                                    showToast(data.message || '清空日志失败', 'error', 5000);
+                                }
+                            } catch (e) {
+                                console.error(e);
+                                showToast('清空日志请求失败', 'error', 5000);
+                            }
                         }
-                    } catch (e) { console.error(e); }
+                    });
                 };
 
                 const startLogPolling = () => {
@@ -2238,35 +2556,47 @@
                     }
                 };
 
-                const sendTestEmail = async () => {
-                    if (!config.value || !config.value.Notification.email) { alert('请先填写接收邮箱并保存配置'); return; }
-                    if (!confirm('发送测试邮件将使用已保存的配置。继续发送吗？')) { return; }
-                    sendingEmail.value = true;
-                    try {
-                        const res = await fetch('?action=send_test_email', { method: 'POST', body: JSON.stringify({ email: config.value.Notification.email }) });
-                        const data = await res.json();
-                        if (data.success) { alert('邮件发送成功！'); } else { alert('邮件发送失败: ' + data.message); }
-                    } catch (e) { alert('发送请求失败'); } finally { sendingEmail.value = false; }
+                const sendTestEmail = () => {
+                    if (!config.value || !config.value.Notification.email) {
+                        showToast('请先填写接收邮箱并保存配置', 'error', 4000);
+                        return;
+                    }
+                    openConfirmDialog({
+                        title: '确认发送测试邮件',
+                        message: '发送测试邮件将使用已保存的配置，确定继续发送吗？',
+                        detail: `接收邮箱：${config.value.Notification.email}`,
+                        tone: 'info',
+                        confirmText: '确认发送',
+                        busyText: '发送中...',
+                        onConfirm: async () => {
+                            sendingEmail.value = true;
+                            try {
+                                const res = await fetch('?action=send_test_email', { method: 'POST', body: JSON.stringify({ email: config.value.Notification.email }) });
+                                const data = await res.json();
+                                if (data.success) { showToast('邮件发送成功！', 'success', 4000); } else { showToast('邮件发送失败: ' + data.message, 'error', 6000); }
+                            } catch (e) { showToast('发送请求失败', 'error', 5000); } finally { sendingEmail.value = false; }
+                        }
+                    });
                 };
 
                 const sendTestTelegram = async () => {
-                    if (!config.value || !config.value.Notification.telegram.token || !config.value.Notification.telegram.chat_id) { alert('请先填写Token和Chat ID，建议保存后再测试'); return; }
+                    if (!config.value || !config.value.Notification.telegram.token || !config.value.Notification.telegram.chat_id) { showToast('请先填写Token和Chat ID，建议保存后再测试', 'error', 4000); return; }
                     testingTelegram.value = true;
                     try {
                         const res = await fetch('?action=send_test_telegram', { method: 'POST', body: JSON.stringify({ telegram: config.value.Notification.telegram }) });
                         const data = await res.json();
-                        if (data.success) { alert('Telegram 测试消息发送成功！'); } else { alert('发送失败: ' + data.message); }
-                    } catch (e) { alert('发送请求失败'); } finally { testingTelegram.value = false; }
+                        if (data.success) { showToast('Telegram 测试消息发送成功！', 'success', 4000); } else { showToast('发送失败: ' + data.message, 'error', 6000); }
+                    } catch (e) { showToast('发送请求失败', 'error', 5000); } finally { testingTelegram.value = false; }
                 };
 
                 const sendTestWebhook = async () => {
-                    if (!config.value || !config.value.Notification.webhook.url) { alert('请先填写Webhook URL，建议保存后再测试'); return; }
+                    if (!config.value || !config.value.Notification.webhook.url) { showToast('请先填写Webhook URL，建议保存后再测试', 'error', 4000); return; }
                     testingWebhook.value = true;
                     try {
                         const res = await fetch('?action=send_test_webhook', { method: 'POST', body: JSON.stringify({ webhook: config.value.Notification.webhook }) });
                         const data = await res.json();
-                        if (data.success) { alert('Webhook 测试消息发送成功！'); } else { alert('发送失败: ' + data.message); }
-                    } catch (e) { alert('发送请求失败'); } finally { testingWebhook.value = false; }
+                        if (data.success) { showToast('Webhook 测试消息发送成功！', 'success', 4000); } else { showToast('发送失败: ' + data.message, 'error', 6000); }
+                    } catch (e) { showToast('发送请求失败', 'error', 5000); } finally { testingWebhook.value = false; }
                 };
 
                 const refreshInstanceTable = async () => {
@@ -2283,6 +2613,93 @@
                 };
 
                 const getAccountRowKey = (acc, idx) => (acc && acc.id) ? ('id-' + acc.id) : ('idx-' + idx);
+
+                const armRowDrag = (idx) => {
+                    if ((config.value?.Accounts?.length || 0) <= 1) return;
+                    dragArmedRowIdx.value = idx;
+                };
+
+                const disarmRowDrag = () => {
+                    if (draggingRowIdx.value === null) {
+                        dragArmedRowIdx.value = null;
+                    }
+                };
+
+                const onRowDragStart = (e, idx) => {
+                    if (dragArmedRowIdx.value !== idx) {
+                        e.preventDefault();
+                        return;
+                    }
+                    draggingRowIdx.value = idx;
+                    if (e.dataTransfer) {
+                        e.dataTransfer.effectAllowed = 'move';
+                        e.dataTransfer.setData('text/plain', String(idx));
+                    }
+                };
+
+                const onRowDragOver = (e, idx) => {
+                    if (draggingRowIdx.value === null || draggingRowIdx.value === idx) return;
+                    e.preventDefault();
+                    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+                    dragOverRowIdx.value = idx;
+                };
+
+                const onRowDragLeave = (idx) => {
+                    if (dragOverRowIdx.value === idx) {
+                        dragOverRowIdx.value = null;
+                    }
+                };
+
+                const onRowDragEnd = () => {
+                    draggingRowIdx.value = null;
+                    dragOverRowIdx.value = null;
+                    dragArmedRowIdx.value = null;
+                };
+
+                const onRowDrop = async (e, targetIdx) => {
+                    e.preventDefault();
+                    const fromIdx = draggingRowIdx.value;
+                    draggingRowIdx.value = null;
+                    dragOverRowIdx.value = null;
+                    dragArmedRowIdx.value = null;
+                    if (fromIdx === null || fromIdx === targetIdx) return;
+
+                    const previousList = [...(config.value?.Accounts || [])];
+                    const nextList = [...previousList];
+                    if (fromIdx < 0 || fromIdx >= nextList.length || targetIdx < 0 || targetIdx >= nextList.length) return;
+
+                    const [moved] = nextList.splice(fromIdx, 1);
+                    nextList.splice(targetIdx, 0, moved);
+                    config.value.Accounts = nextList;
+
+                    const prevSavedIds = previousList.filter(item => item && item.id).map(item => item.id);
+                    const nextSavedIds = nextList.filter(item => item && item.id).map(item => item.id);
+                    const savedOrderChanged = nextSavedIds.length > 0 && JSON.stringify(prevSavedIds) !== JSON.stringify(nextSavedIds);
+
+                    if (savedOrderChanged) {
+                        try {
+                            const res = await fetch('?action=reorder_accounts', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ ids: nextSavedIds })
+                            });
+                            const data = await res.json();
+                            if (data.success) {
+                                showToast('实例顺序已同步到数据库', 'success', 4000);
+                                fetchData();
+                                fetchLogs();
+                            } else {
+                                config.value.Accounts = previousList;
+                                showToast(data.message || '排序保存失败', 'error', 6000);
+                            }
+                        } catch (err) {
+                            config.value.Accounts = previousList;
+                            showToast('排序保存请求失败', 'error', 6000);
+                        }
+                    } else if (nextList.some(item => !item || !item.id)) {
+                        showToast('顺序已调整，请点击“保存所有配置”生效', 'success', 5000);
+                    }
+                };
 
                 const isAccountExpanded = (acc, idx) => !!expandedAccountMap.value[getAccountRowKey(acc, idx)];
 
@@ -2319,6 +2736,30 @@
                     return str;
                 };
 
+                const revealedIpMap = ref({});
+                const maskPublicIp = (ip) => {
+                    if (!ip) return '-';
+                    const parts = String(ip).trim().split('.');
+                    if (parts.length === 4) return `${parts[0]}.${parts[1]}.*.*`;
+                    return ip;
+                };
+                const formatCardIp = (item) => {
+                    if (!item?.publicIp) return '-';
+                    return revealedIpMap.value[item.id] ? item.publicIp : maskPublicIp(item.publicIp);
+                };
+                const toggleIpVisibility = (id) => {
+                    revealedIpMap.value[id] = !revealedIpMap.value[id];
+                };
+                const copyPublicIp = async (ip) => {
+                    if (!ip) return;
+                    try {
+                        await copyTextToClipboard(ip);
+                        showToast('IP地址已复制到剪贴板', 'success', 3000);
+                    } catch (err) {
+                        showToast('复制失败: ' + (err?.message || '权限受限'), 'error', 4000);
+                    }
+                };
+
                 const formatScheduleSummary = (schedule) => {
                     if (!schedule || !schedule.enabled) return '未开启';
                     const parts = [];
@@ -2333,11 +2774,21 @@
                     return found ? found.name : regionId;
                 };
 
+                const fillDefaultRemark = (acc) => {
+                    if (!acc) return;
+                    if (!String(acc.remark || '').trim() && acc.regionId) {
+                        const regionName = getRegionName(acc.regionId);
+                        if (regionName && regionName !== '-') {
+                            acc.remark = regionName;
+                        }
+                    }
+                };
+
                 const addAccount = async () => {
                     if (!config.value.Accounts) config.value.Accounts = [];
                     const newIdx = config.value.Accounts.length;
                     config.value.Accounts.push({ AccessKeyId: '', AccessKeySecret: '', maxTraffic: 200, regionId: '', instanceId: '', remark: '', siteType: 'china', schedule: { enabled: false, startTime: '', stopTime: '' } });
-                    expandedAccountMap.value['idx-' + newIdx] = true;
+                    expandedAccountMap.value = { ['idx-' + newIdx]: true };
                     await nextTick();
                     const bodyEl = document.getElementById('instance-modal-body');
                     if (bodyEl) bodyEl.scrollTo({ top: bodyEl.scrollHeight, behavior: 'smooth' });
@@ -2376,6 +2827,7 @@
                         showToast('请先填写 AccessKey ID 和 Region ID', 'error', 6000);
                         return;
                     }
+                    fillDefaultRemark(acc);
                     savingAccountMap.value[idx] = true;
                     try {
                         const res = await fetch('?action=save_account', {
@@ -2385,7 +2837,11 @@
                         });
                         const data = await res.json();
                         if (data.success) {
-                            if (data.id && !acc.id) acc.id = data.id;
+                            if (data.id && !acc.id) {
+                                acc.id = data.id;
+                                delete expandedAccountMap.value['idx-' + idx];
+                                expandedAccountMap.value['id-' + data.id] = true;
+                            }
                             showToast(`实例 ${idx + 1} 已保存`, 'success', 6000);
                             fetchData();
                             fetchLogs();
@@ -2399,12 +2855,278 @@
                     }
                 };
 
-                const removeAccount = (index) => {
+                const removeAccount = async (index) => {
                     const acc = config.value.Accounts[index];
                     if (!acc) return;
-                    if (acc.id && !confirm('确定移除该实例配置？（需点击“保存所有配置”生效）')) return;
-                    delete expandedAccountMap.value[getAccountRowKey(acc, index)];
-                    config.value.Accounts.splice(index, 1);
+                    if (!acc.id) {
+                        delete expandedAccountMap.value[getAccountRowKey(acc, index)];
+                        config.value.Accounts.splice(index, 1);
+                        return;
+                    }
+                    deleteConfirmTarget.value = { index, acc };
+                    await nextTick();
+                    const cancelBtn = document.getElementById('delete-confirm-cancel-btn');
+                    if (cancelBtn) cancelBtn.focus();
+                };
+
+                const cancelDeleteAccount = () => {
+                    if (removingAccount.value) return;
+                    deleteConfirmTarget.value = null;
+                };
+
+                const confirmDeleteAccount = async () => {
+                    const target = deleteConfirmTarget.value;
+                    if (!target || removingAccount.value) return;
+                    const { index, acc } = target;
+                    removingAccount.value = true;
+                    try {
+                        const res = await fetch('?action=delete_account', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ id: acc.id })
+                        });
+                        const data = await res.json();
+                        if (data.success) {
+                            delete expandedAccountMap.value[getAccountRowKey(acc, index)];
+                            config.value.Accounts.splice(index, 1);
+                            deleteConfirmTarget.value = null;
+                            showToast('实例已从数据库删除', 'success', 4000);
+                            fetchData();
+                            fetchLogs();
+                        } else {
+                            showToast(data.message || '删除实例失败', 'error', 6000);
+                        }
+                    } catch (e) {
+                        showToast('删除实例请求失败', 'error', 6000);
+                    } finally {
+                        removingAccount.value = false;
+                    }
+                };
+
+                const sanitizeAccountForExport = (acc) => ({
+                    AccessKeyId: String(acc?.AccessKeyId || ''),
+                    AccessKeySecret: String(acc?.AccessKeySecret || ''),
+                    instanceId: String(acc?.instanceId || ''),
+                    regionId: String(acc?.regionId || ''),
+                    maxTraffic: Number(acc?.maxTraffic ?? 200),
+                    siteType: acc?.siteType === 'international' ? 'international' : 'china',
+                    remark: String(acc?.remark || ''),
+                    schedule: {
+                        enabled: !!(acc?.schedule && acc.schedule.enabled),
+                        startTime: String(acc?.schedule?.startTime || ''),
+                        stopTime: String(acc?.schedule?.stopTime || '')
+                    }
+                });
+
+                const normalizeImportedAccount = (raw, existingId = undefined) => {
+                    const maxT = Number(raw?.maxTraffic);
+                    const acc = {
+                        AccessKeyId: String(raw?.AccessKeyId || '').trim(),
+                        AccessKeySecret: String(raw?.AccessKeySecret || '').trim(),
+                        instanceId: String(raw?.instanceId || '').trim(),
+                        regionId: String(raw?.regionId || '').trim(),
+                        maxTraffic: Number.isFinite(maxT) && maxT > 0 ? maxT : 200,
+                        siteType: raw?.siteType === 'international' ? 'international' : 'china',
+                        remark: String(raw?.remark || ''),
+                        schedule: {
+                            enabled: !!(raw?.schedule && raw.schedule.enabled),
+                            startTime: String(raw?.schedule?.startTime || ''),
+                            stopTime: String(raw?.schedule?.stopTime || '')
+                        }
+                    };
+                    if (existingId) acc.id = existingId;
+                    return acc;
+                };
+
+                const downloadYamlFile = (filename, dataObj) => {
+                    if (!window.jsyaml) {
+                        showToast('YAML 引擎未加载，请刷新页面重试', 'error', 5000);
+                        return;
+                    }
+                    const yamlText = window.jsyaml.dump(dataObj, { indent: 2, lineWidth: -1, noRefs: true });
+                    const blob = new Blob([yamlText], { type: 'text/yaml;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                };
+
+                const pickAndParseYamlFile = (onLoaded) => {
+                    if (!window.jsyaml) {
+                        showToast('YAML 引擎未加载，请刷新页面重试', 'error', 5000);
+                        return;
+                    }
+                    const input = document.createElement('input');
+                    input.type = 'file';
+                    input.accept = '.yaml,.yml,text/yaml,application/x-yaml';
+                    input.onchange = async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        try {
+                            const text = await file.text();
+                            const parsed = window.jsyaml.load(text);
+                            onLoaded(parsed);
+                        } catch (err) {
+                            showToast('YAML 解析失败: ' + (err?.message || '格式无效'), 'error', 6000);
+                        }
+                    };
+                    input.click();
+                };
+
+                const exportAllAccounts = () => {
+                    const accounts = (config.value?.Accounts || []).map(sanitizeAccountForExport);
+                    if (accounts.length === 0) {
+                        showToast('当前没有可导出的实例配置', 'error', 4000);
+                        return;
+                    }
+                    const dateStr = new Date().toISOString().slice(0, 10);
+                    downloadYamlFile(`cdt-instances-all-${dateStr}.yaml`, { version: 1, accounts });
+                    showToast(`已导出 ${accounts.length} 个实例配置`, 'success', 4000);
+                };
+
+                const triggerImportAllAccounts = () => {
+                    pickAndParseYamlFile((parsed) => {
+                        let list = null;
+                        if (Array.isArray(parsed)) {
+                            list = parsed;
+                        } else if (parsed && Array.isArray(parsed.accounts)) {
+                            list = parsed.accounts;
+                        } else if (parsed && Array.isArray(parsed.Accounts)) {
+                            list = parsed.Accounts;
+                        }
+                        if (!list || list.length === 0) {
+                            showToast('未在 YAML 中找到有效的实例列表', 'error', 5000);
+                            return;
+                        }
+                        if (!config.value.Accounts) config.value.Accounts = [];
+                        let updatedCount = 0;
+                        let addedCount = 0;
+                        list.forEach((raw) => {
+                            if (!raw || typeof raw !== 'object') return;
+                            const incomingId = String(raw.instanceId || '').trim();
+                            const matchIdx = incomingId
+                                ? config.value.Accounts.findIndex(a => String(a.instanceId || '').trim() === incomingId)
+                                : -1;
+                            if (matchIdx !== -1) {
+                                const existingId = config.value.Accounts[matchIdx].id;
+                                config.value.Accounts[matchIdx] = normalizeImportedAccount(raw, existingId);
+                                updatedCount++;
+                            } else {
+                                config.value.Accounts.push(normalizeImportedAccount(raw));
+                                addedCount++;
+                            }
+                        });
+                        showToast(`已导入 ${updatedCount + addedCount} 个实例（覆盖更新 ${updatedCount} 个，新增 ${addedCount} 个），请点击“保存所有配置”生效`, 'success', 8000);
+                    });
+                };
+
+                const copyTextToClipboard = async (text) => {
+                    if (navigator.clipboard && window.isSecureContext) {
+                        await navigator.clipboard.writeText(text);
+                        return;
+                    }
+                    const ta = document.createElement('textarea');
+                    ta.value = text;
+                    ta.style.position = 'fixed';
+                    ta.style.left = '-9999px';
+                    document.body.appendChild(ta);
+                    ta.focus();
+                    ta.select();
+                    const ok = document.execCommand('copy');
+                    document.body.removeChild(ta);
+                    if (!ok) throw new Error('复制失败');
+                };
+
+                const exportSingleAccount = async (idx) => {
+                    const acc = config.value?.Accounts?.[idx];
+                    if (!acc) return;
+                    if (!window.jsyaml) {
+                        showToast('YAML 引擎未加载，请刷新页面重试', 'error', 5000);
+                        return;
+                    }
+                    try {
+                        const yamlText = window.jsyaml.dump(sanitizeAccountForExport(acc), { indent: 2, lineWidth: -1, noRefs: true });
+                        await copyTextToClipboard(yamlText);
+                        showToast(`实例 ${idx + 1} 配置已复制到剪贴板`, 'success', 4000);
+                    } catch (err) {
+                        showToast('复制到剪贴板失败: ' + (err?.message || '权限受限'), 'error', 5000);
+                    }
+                };
+
+                const applySingleAccountYamlText = (idx, text) => {
+                    const existing = config.value?.Accounts?.[idx];
+                    if (!existing) return false;
+                    if (!window.jsyaml) {
+                        showToast('YAML 引擎未加载，请刷新页面重试', 'error', 5000);
+                        return false;
+                    }
+                    try {
+                        const parsed = window.jsyaml.load(text);
+                        let raw = null;
+                        if (Array.isArray(parsed)) {
+                            raw = parsed[0];
+                        } else if (parsed && Array.isArray(parsed.accounts)) {
+                            raw = parsed.accounts[0];
+                        } else if (parsed && Array.isArray(parsed.Accounts)) {
+                            raw = parsed.Accounts[0];
+                        } else if (parsed && typeof parsed === 'object') {
+                            raw = parsed;
+                        }
+                        if (!raw || typeof raw !== 'object') {
+                            showToast('剪贴板中未找到有效的实例配置', 'error', 5000);
+                            return false;
+                        }
+                        config.value.Accounts[idx] = normalizeImportedAccount(raw, existing.id);
+                        showToast(`已从剪贴板导入实例 ${idx + 1} 配置，请点击“保存”或“保存所有配置”生效`, 'success', 7000);
+                        return true;
+                    } catch (err) {
+                        showToast('YAML 解析失败: ' + (err?.message || '格式无效'), 'error', 6000);
+                        return false;
+                    }
+                };
+
+                const triggerImportSingleAccount = async (idx) => {
+                    const existing = config.value?.Accounts?.[idx];
+                    if (!existing) return;
+                    if (navigator.clipboard && navigator.clipboard.readText && window.isSecureContext) {
+                        try {
+                            const text = await navigator.clipboard.readText();
+                            if (!text || !text.trim()) {
+                                showToast('剪贴板为空，请先复制实例 YAML 配置', 'error', 4000);
+                                return;
+                            }
+                            applySingleAccountYamlText(idx, text);
+                            return;
+                        } catch (err) {
+                            // 权限被拒绝或系统限制时弹出粘贴框兜底
+                        }
+                    }
+                    pasteTargetIdx.value = idx;
+                    pasteYamlText.value = '';
+                    showPasteModal.value = true;
+                    await nextTick();
+                    const ta = document.getElementById('paste-yaml-textarea');
+                    if (ta) ta.focus();
+                };
+
+                const closePasteModal = () => {
+                    showPasteModal.value = false;
+                    pasteTargetIdx.value = -1;
+                    pasteYamlText.value = '';
+                };
+
+                const confirmPasteImport = () => {
+                    if (!pasteYamlText.value || !pasteYamlText.value.trim()) {
+                        showToast('请先粘贴 YAML 配置内容', 'error', 4000);
+                        return;
+                    }
+                    if (applySingleAccountYamlText(pasteTargetIdx.value, pasteYamlText.value)) {
+                        closePasteModal();
+                    }
                 };
 
                 const getInstanceStatusColor = (status) => {
@@ -2428,8 +3150,10 @@
                     showChartModal, chartLoading, chartMode, currentChartAccount, openChart, closeChart, switchChartMode, isChartEmpty,
                     isOperatingMap, draggingCardId, dragOverCardId, dragArmedCardId,
                     armCardDrag, disarmCardDrag, onCardDragStart, onCardDragOver, onCardDragLeave, onCardDrop, onCardDragEnd,
-                    toggleInstance,
-                    toggleAdmin, performLogin, saveConfig, savingConfig, showInstanceModal, openInstanceModal, closeInstanceModal, saveSingleAccount, savingAccountMap, expandedAccountMap, isAccountExpanded, toggleAccountExpand, isAllAccountsExpanded, toggleAllAccountsExpand, refreshingInstanceTable, refreshInstanceTable, maskAccessKey, formatScheduleSummary, getRegionName, editingTargetId, toast, hideToast, sendTestEmail, sendingEmail, addAccount, removeAccount, getInstanceStatusColor, performSetup, refreshSingle, fetchLogs,
+                    draggingRowIdx, dragOverRowIdx, dragArmedRowIdx, armRowDrag, disarmRowDrag, onRowDragStart, onRowDragOver, onRowDragLeave, onRowDragEnd, onRowDrop,
+                    toggleInstance, instanceActionConfirmTarget, executingInstanceAction, cancelInstanceAction, confirmInstanceAction,
+                    confirmDialogState, confirmDialogBusy, cancelConfirmDialog, acceptConfirmDialog,
+                    toggleAdmin, performLogin, saveConfig, savingConfig, showInstanceModal, openInstanceModal, closeInstanceModal, saveSingleAccount, savingAccountMap, expandedAccountMap, isAccountExpanded, toggleAccountExpand, isAllAccountsExpanded, toggleAllAccountsExpand, refreshingInstanceTable, refreshInstanceTable, showPasteModal, pasteYamlText, closePasteModal, confirmPasteImport, deleteConfirmTarget, removingAccount, cancelDeleteAccount, confirmDeleteAccount, maskAccessKey, revealedIpMap, formatCardIp, toggleIpVisibility, copyPublicIp, formatScheduleSummary, getRegionName, editingTargetId, toast, hideToast, sendTestEmail, sendingEmail, addAccount, removeAccount, exportAllAccounts, triggerImportAllAccounts, exportSingleAccount, triggerImportSingleAccount, getInstanceStatusColor, performSetup, refreshSingle, fetchLogs,
                     currentLogTab, clearLogs, logAutoRefresh,
                     currentNotifyTab, testingTelegram, testingWebhook, sendTestTelegram, sendTestWebhook
                 };

@@ -33,6 +33,14 @@ function isTimeInRange(current: string, start: string, end: string): boolean {
   return current >= start || current < end;
 }
 
+function maskAccessKey(key: string): string {
+  if (!key) return '-';
+  const str = String(key);
+  if (str.length > 12) return str.slice(0, 6) + '***' + str.slice(-6);
+  if (str.length > 6) return str.slice(0, 3) + '***' + str.slice(-3);
+  return str;
+}
+
 export class Monitor {
   private client = new AliyunClient();
 
@@ -68,6 +76,21 @@ export class Monitor {
     } catch (e: any) {
       if (e?.Code) await this.store.addLog('error', `实例状态查询配置错误: 鉴权失败`);
       return 'Unknown';
+    }
+  }
+
+  private async safeGetInstanceInfo(account: Account): Promise<{ status: string; publicIp: string }> {
+    try {
+      return await this.client.getInstanceInfo(account);
+    } catch (e: any) {
+      const code = String(e?.Code || '');
+      // 若子账号仅有 DescribeInstanceStatus 权限而无 DescribeInstances 权限，回退到旧接口
+      if (/Unauthorized/i.test(code)) {
+        const status = await this.safeGetInstanceStatus(account);
+        return { status, publicIp: account.public_ip || '' };
+      }
+      if (e?.Code) await this.store.addLog('error', `实例信息查询配置错误: ${e.Code}`);
+      return { status: 'Unknown', publicIp: account.public_ip || '' };
     }
   }
 
@@ -117,6 +140,7 @@ export class Monitor {
       let statusTransformed = false;
       let traffic = account.traffic_used;
       let status = account.instance_status || 'Unknown';
+      let publicIp = account.public_ip || '';
       let apiStatusLog = '';
       let lastUpdate = account.updated_at || 0;
 
@@ -155,11 +179,12 @@ export class Monitor {
 
       if (shouldCheckApi) {
         const newTraffic = await this.safeGetTraffic(account);
-        let newStatus = await this.safeGetInstanceStatus(account);
-        if (newStatus === 'Unknown') {
+        let info = await this.safeGetInstanceInfo(account);
+        if (info.status === 'Unknown') {
           await new Promise((r) => setTimeout(r, 500));
-          newStatus = await this.safeGetInstanceStatus(account);
+          info = await this.safeGetInstanceInfo(account);
         }
+        const newStatus = info.status;
 
         if (newTraffic < 0) {
           apiStatusLog = '流量API异常';
@@ -176,10 +201,11 @@ export class Monitor {
           apiStatusLog += '(状态Unknown)';
         } else {
           status = newStatus;
+          publicIp = info.publicIp;
           apiStatusLog += TRANSIENT_STATES.includes(newStatus) ? ' [过渡态]' : ' [稳定态]';
         }
 
-        await this.store.updateAccountStatus(account.id, traffic, status, newUpdateTime);
+        await this.store.updateAccountStatus(account.id, traffic, status, newUpdateTime, publicIp);
       } else {
         const timeLeft = currentInterval - (currentTime - lastUpdate);
         apiStatusLog = `缓存(${timeLeft}s)`;
@@ -265,7 +291,7 @@ export class Monitor {
   }
 
   /** 前端状态卡片 — 对应 getStatusForFrontend */
-  async getStatusForFrontend(): Promise<any> {
+  async getStatusForFrontend(isAdmin = false): Promise<any> {
     const settings = await this.store.getAllSettings();
     const threshold = parseInt(settings['traffic_threshold'] || '95', 10) || 95;
     const userInterval = parseInt(settings['api_interval'] || '600', 10) || 600;
@@ -282,15 +308,17 @@ export class Monitor {
       const checkInterval = isTransient ? 60 : userInterval;
       let traffic = account.traffic_used;
       let status = cachedStatus;
+      let publicIp = account.public_ip || '';
       let newUpdateTime = currentTime;
 
       if (currentTime - lastUpdate > checkInterval) {
         const newTraffic = await this.safeGetTraffic(account);
-        let newStatus = await this.safeGetInstanceStatus(account);
-        if (newStatus === 'Unknown') {
+        let info = await this.safeGetInstanceInfo(account);
+        if (info.status === 'Unknown') {
           await new Promise((r) => setTimeout(r, 500));
-          newStatus = await this.safeGetInstanceStatus(account);
+          info = await this.safeGetInstanceInfo(account);
         }
+        const newStatus = info.status;
         if (newTraffic >= 0) {
           traffic = newTraffic;
           await this.store.addHourlyStat(account.id, traffic);
@@ -299,14 +327,17 @@ export class Monitor {
           newUpdateTime = lastUpdate;
         }
         if (newStatus === 'Unknown') newUpdateTime = lastUpdate;
-        else status = newStatus;
-        await this.store.updateAccountStatus(account.id, traffic, status, newUpdateTime);
+        else {
+          status = newStatus;
+          publicIp = info.publicIp;
+        }
+        await this.store.updateAccountStatus(account.id, traffic, status, newUpdateTime, publicIp);
       }
 
       const usagePercent = account.max_traffic > 0 ? Math.round((traffic / account.max_traffic) * 10000) / 100 : 0;
       const item: any = {
         id: account.id,
-        account: String(account.access_key_id).slice(0, 7) + '***',
+        account: maskAccessKey(account.access_key_id),
         flow_total: account.max_traffic,
         flow_used: Math.round(traffic * 100) / 100,
         percentageOfUse: usagePercent,
@@ -318,6 +349,10 @@ export class Monitor {
         lastUpdated: fmtTime(lastUpdate > 0 ? lastUpdate : currentTime),
         remark: account.remark || '',
       };
+
+      if (isAdmin) {
+        item.publicIp = publicIp;
+      }
 
       if (billingEnabled) {
         item.cost = await this.safeGetBillingInfo(account, billingCycle);
@@ -335,7 +370,9 @@ export class Monitor {
 
     const currentTime = Math.floor(Date.now() / 1000);
     const traffic = await this.safeGetTraffic(target);
-    const status = await this.safeGetInstanceStatus(target);
+    const info = await this.safeGetInstanceInfo(target);
+    const status = info.status;
+    const publicIp = status === 'Unknown' ? (target.public_ip || '') : info.publicIp;
     let finalTraffic = traffic;
     if (traffic < 0) {
       finalTraffic = target.traffic_used;
@@ -343,7 +380,7 @@ export class Monitor {
       await this.store.addHourlyStat(id, traffic);
       await this.store.addDailyStat(id, traffic);
     }
-    await this.store.updateAccountStatus(id, finalTraffic, status, currentTime);
+    await this.store.updateAccountStatus(id, finalTraffic, status, currentTime, publicIp);
 
     const settings = await this.store.getAllSettings();
     const billingEnabled = settings['enable_billing'] === '1';

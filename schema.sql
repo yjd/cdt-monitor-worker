@@ -22,7 +22,8 @@ CREATE TABLE IF NOT EXISTS accounts (
   last_keep_alive_at INTEGER DEFAULT 0,
   remark TEXT DEFAULT '',
   site_type TEXT DEFAULT 'china',
-  sort_order INTEGER DEFAULT 0
+  sort_order INTEGER DEFAULT 0,
+  public_ip TEXT DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS logs (

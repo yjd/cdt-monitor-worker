@@ -36,7 +36,8 @@ const SCHEMA_STATEMENTS = [
     last_keep_alive_at INTEGER DEFAULT 0,
     remark TEXT DEFAULT '',
     site_type TEXT DEFAULT 'china',
-    sort_order INTEGER DEFAULT 0
+    sort_order INTEGER DEFAULT 0,
+    public_ip TEXT DEFAULT ''
   )`,
   `CREATE TABLE IF NOT EXISTS logs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -84,7 +85,7 @@ export class Store {
     const g = globalThis as any;
     if (g.__CDT_SCHEMA_READY__) return;
     try {
-      await this.db.prepare('SELECT sort_order FROM accounts LIMIT 1').first();
+      await this.db.prepare('SELECT sort_order, public_ip FROM accounts LIMIT 1').first();
       await this.db.prepare('SELECT 1 FROM billing_cache LIMIT 1').first();
       g.__CDT_SCHEMA_READY__ = true;
       return;
@@ -96,6 +97,7 @@ export class Store {
       await this.db.prepare(sql).run();
     }
     await this.db.prepare('ALTER TABLE accounts ADD COLUMN sort_order INTEGER DEFAULT 0').run().catch(() => {});
+    await this.db.prepare("ALTER TABLE accounts ADD COLUMN public_ip TEXT DEFAULT ''").run().catch(() => {});
     g.__CDT_SCHEMA_READY__ = true;
   }
 
@@ -152,6 +154,7 @@ export class Store {
       traffic_used: Number(r.traffic_used) || 0,
       updated_at: Number(r.updated_at) || 0,
       last_keep_alive_at: Number(r.last_keep_alive_at) || 0,
+      public_ip: r.public_ip || '',
     }));
   }
 
@@ -165,24 +168,28 @@ export class Store {
       traffic_used: Number(row.traffic_used) || 0,
       updated_at: Number(row.updated_at) || 0,
       last_keep_alive_at: Number(row.last_keep_alive_at) || 0,
+      public_ip: row.public_ip || '',
     };
   }
 
   /** 构建账号增量同步的 D1 语句列表（便于与其他写入合并成单次 batch） */
   buildSyncAccountStmts(existing: Account[], newAccounts: any[]): Prepared[] {
-    const existingMap = new Map<string, number>();
+    const existingById = new Set<number>(existing.map((r) => r.id));
+    const existingByKey = new Map<string, number[]>();
     let maxSortOrder = -1;
     for (const row of existing) {
       const key = `${row.access_key_id}|${row.region_id}|${row.instance_id || ''}`;
-      existingMap.set(key, row.id);
+      const list = existingByKey.get(key);
+      if (list) list.push(row.id);
+      else existingByKey.set(key, [row.id]);
       const order = Number((row as any).sort_order ?? 0);
       if (Number.isFinite(order) && order > maxSortOrder) maxSortOrder = order;
     }
-    const keptIds: number[] = [];
+
+    const keptSet = new Set<number>();
     const stmts: Prepared[] = [];
 
     for (const acc of newAccounts) {
-      const compositeKey = `${acc.AccessKeyId}|${acc.regionId}|${acc.instanceId || ''}`;
       const params = [
         acc.AccessKeySecret,
         acc.regionId,
@@ -194,16 +201,28 @@ export class Store {
         acc.remark || '',
         acc.siteType || 'china',
       ];
-      const existingId = existingMap.get(compositeKey);
-      if (existingId !== undefined) {
-        keptIds.push(existingId);
+
+      let targetId: number | undefined;
+      const reqId = Number(acc.id);
+      if (Number.isInteger(reqId) && reqId > 0 && existingById.has(reqId) && !keptSet.has(reqId)) {
+        targetId = reqId;
+      } else {
+        const compositeKey = `${acc.AccessKeyId}|${acc.regionId}|${acc.instanceId || ''}`;
+        const candidates = existingByKey.get(compositeKey);
+        if (candidates) {
+          targetId = candidates.find((id) => !keptSet.has(id));
+        }
+      }
+
+      if (targetId !== undefined) {
+        keptSet.add(targetId);
         stmts.push(
           this.db
             .prepare(
-              `UPDATE accounts SET access_key_secret=?, region_id=?, instance_id=?, max_traffic=?,
+              `UPDATE accounts SET access_key_id=?, access_key_secret=?, region_id=?, instance_id=?, max_traffic=?,
                schedule_enabled=?, start_time=?, stop_time=?, remark=?, site_type=? WHERE id=?`,
             )
-            .bind(...params, existingId),
+            .bind(acc.AccessKeyId, ...params, targetId),
         );
       } else {
         maxSortOrder += 1;
@@ -219,10 +238,13 @@ export class Store {
       }
     }
 
-    const deleteIds = [...existingMap.values()].filter((id) => !keptIds.includes(id));
+    const deleteIds = existing.map((r) => r.id).filter((id) => !keptSet.has(id));
     if (deleteIds.length) {
       const ph = deleteIds.map(() => '?').join(',');
       stmts.push(this.db.prepare(`DELETE FROM accounts WHERE id IN (${ph})`).bind(...deleteIds));
+      stmts.push(this.db.prepare(`DELETE FROM traffic_hourly WHERE account_id IN (${ph})`).bind(...deleteIds));
+      stmts.push(this.db.prepare(`DELETE FROM traffic_daily WHERE account_id IN (${ph})`).bind(...deleteIds));
+      stmts.push(this.db.prepare(`DELETE FROM billing_cache WHERE account_id IN (${ph})`).bind(...deleteIds));
     }
 
     return stmts;
@@ -272,6 +294,16 @@ export class Store {
     return Number(res.meta?.last_row_id || 0);
   }
 
+  /** 单独删除单个实例配置及其关联缓存/统计数据 */
+  async deleteAccount(id: number): Promise<void> {
+    await this.batch([
+      this.db.prepare('DELETE FROM accounts WHERE id = ?').bind(id),
+      this.db.prepare('DELETE FROM traffic_hourly WHERE account_id = ?').bind(id),
+      this.db.prepare('DELETE FROM traffic_daily WHERE account_id = ?').bind(id),
+      this.db.prepare('DELETE FROM billing_cache WHERE account_id = ?').bind(id),
+    ]);
+  }
+
   /** 配置全量保存：账号增量同步（对应 updateConfig 的账号部分） */
   async syncAccounts(newAccounts: any[]): Promise<void> {
     const existing = await this.getAccounts();
@@ -279,11 +311,18 @@ export class Store {
     await this.batch(stmts);
   }
 
-  async updateAccountStatus(id: number, traffic: number, status: string, updatedAt: number): Promise<void> {
-    await this.db
-      .prepare('UPDATE accounts SET traffic_used=?, instance_status=?, updated_at=? WHERE id=?')
-      .bind(traffic, status, updatedAt, id)
-      .run();
+  async updateAccountStatus(id: number, traffic: number, status: string, updatedAt: number, publicIp?: string): Promise<void> {
+    if (publicIp !== undefined) {
+      await this.db
+        .prepare('UPDATE accounts SET traffic_used=?, instance_status=?, updated_at=?, public_ip=? WHERE id=?')
+        .bind(traffic, status, updatedAt, publicIp, id)
+        .run();
+    } else {
+      await this.db
+        .prepare('UPDATE accounts SET traffic_used=?, instance_status=?, updated_at=? WHERE id=?')
+        .bind(traffic, status, updatedAt, id)
+        .run();
+    }
   }
 
   async updateLastKeepAlive(id: number, t: number): Promise<void> {

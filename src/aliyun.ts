@@ -19,6 +19,7 @@ export interface Account {
   last_keep_alive_at: number;
   remark: string;
   site_type: string;
+  public_ip?: string;
 }
 
 export interface RpcRequest {
@@ -203,6 +204,36 @@ export class AliyunClient {
     const status = result.InstanceStatuses?.InstanceStatus?.[0]?.Status;
     if (!status) throw new Error('API 响应未找到实例状态 (请检查 Instance ID)');
     return status;
+  }
+
+  /** 获取 ECS 实例状态与公网 IPv4 */
+  async getInstanceInfo(account: Account): Promise<{ status: string; publicIp: string }> {
+    const query: Record<string, string | number> = { RegionId: account.region_id };
+    if (account.instance_id) query.InstanceIds = JSON.stringify([account.instance_id]);
+
+    const result = await this.rpc(
+      {
+        product: 'Ecs',
+        version: '2014-05-26',
+        action: 'DescribeInstances',
+        host: `ecs.${account.region_id}.aliyuncs.com`,
+        regionId: account.region_id,
+        query,
+      },
+      account.access_key_id,
+      account.access_key_secret,
+    );
+
+    const inst = result.Instances?.Instance?.[0];
+    const status = inst?.Status;
+    if (!status) throw new Error('API 响应未找到实例信息 (请检查 Instance ID)');
+
+    const publicIp =
+      inst?.PublicIpAddress?.IpAddress?.[0] ||
+      inst?.EipAddress?.IpAddress ||
+      '';
+
+    return { status, publicIp: String(publicIp || '') };
   }
 
   /** 控制实例开关机 */

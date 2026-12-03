@@ -138,7 +138,8 @@ export default {
       }
 
       if (action === 'get_status') {
-        return json(await monitor.getStatusForFrontend());
+        const isAdmin = await auth.verify(getCookie(request, COOKIE_NAME));
+        return json(await monitor.getStatusForFrontend(isAdmin));
       }
 
       // ---- 需鉴权接口 ----
@@ -162,7 +163,12 @@ export default {
           try {
             await saveConfig(store, data);
             return json({ success: true });
-          } catch {
+          } catch (err: any) {
+            const msg = String(err?.message || '');
+            if (msg.startsWith('DUPLICATE_INSTANCE:')) {
+              const dupId = msg.slice('DUPLICATE_INSTANCE:'.length);
+              return json({ success: false, message: `保存失败：存在重复的实例 ID [${dupId}]` });
+            }
             return json({ success: false, message: '保存失败' });
           }
         }
@@ -172,11 +178,39 @@ export default {
             return json({ success: false, message: '请填写 AccessKey ID 和 Region ID' });
           }
           try {
-            const savedId = await store.saveSingleAccount(account, Number(id) || undefined);
+            const targetInstanceId = String(account.instanceId || '').trim();
+            const reqId = Number(id) || 0;
+            if (targetInstanceId) {
+              const existingAccounts = await store.getAccounts();
+              const duplicated = existingAccounts.some(
+                (row) => String(row.instance_id || '').trim() === targetInstanceId && row.id !== reqId,
+              );
+              if (duplicated) {
+                return json({
+                  success: false,
+                  message: `保存失败：实例 ID [${targetInstanceId}] 已存在，请勿重复添加`,
+                });
+              }
+            }
+            const savedId = await store.saveSingleAccount(account, reqId || undefined);
             await store.addLog('info', `保存实例配置 [${account.AccessKeyId}]`);
             return json({ success: true, id: savedId });
           } catch {
             return json({ success: false, message: '保存实例失败' });
+          }
+        }
+        case 'delete_account': {
+          const { id } = (await request.json()) as any;
+          const accountId = Number(id);
+          if (!Number.isInteger(accountId) || accountId <= 0) {
+            return json({ success: false, message: '无效的实例 ID' });
+          }
+          try {
+            await store.deleteAccount(accountId);
+            await store.addLog('info', `移除实例配置 [ID: ${accountId}]`);
+            return json({ success: true });
+          } catch {
+            return json({ success: false, message: '移除实例失败' });
           }
         }
         case 'reorder_accounts': {
@@ -371,6 +405,15 @@ async function saveConfig(store: Store, data: any): Promise<void> {
   const tg = N.telegram || {};
   const wh = N.webhook || {};
   const accounts = Array.isArray(data.Accounts) ? data.Accounts : [];
+  const seenInstanceIds = new Set<string>();
+  for (const acc of accounts) {
+    const instId = String(acc?.instanceId || '').trim();
+    if (!instId) continue;
+    if (seenInstanceIds.has(instId)) {
+      throw new Error(`DUPLICATE_INSTANCE:${instId}`);
+    }
+    seenInstanceIds.add(instId);
+  }
   const tgIntervalRaw = Number(tg.interval);
   const tgInterval = Number.isFinite(tgIntervalRaw) && tgIntervalRaw >= 0 ? Math.floor(tgIntervalRaw) : 60;
 
