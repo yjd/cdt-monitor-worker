@@ -304,6 +304,21 @@
             box-shadow: none;
         }
 
+        /* 页头右上角「退出管理」按钮（保持原有尺寸，翠绿立体质感） */
+        .header-admin-exit-btn {
+            border: 1px solid #074c39;
+            background: linear-gradient(145deg, #11825c 0%, #095843 100%);
+            color: #ffffff;
+            font-weight: 600;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 4px 12px rgba(6, 73, 56, 0.24);
+        }
+
+        .header-admin-exit-btn:hover {
+            background: linear-gradient(145deg, #149469 0%, #0b684f 100%);
+            border-color: #095b45;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 6px 16px rgba(6, 73, 56, 0.3);
+        }
+
         /* 从卡片点击编辑定位到对应实例时的虚线高亮闪烁 */
         @keyframes instanceBorderBlink {
             0%, 100% {
@@ -412,7 +427,7 @@
                 </button>
                 <button v-if="initialized && !checkingLogin && !criticalError" @click="toggleAdmin"
                     class="tap-effect px-5 py-2 rounded-full text-sm font-medium transition-all duration-300"
-                    :class="isAdmin ? 'bg-[#1C1C1E] text-white shadow-lg' : 'bg-white text-gray-600 shadow-sm border border-gray-200'">
+                    :class="isAdmin ? 'header-admin-exit-btn' : 'bg-white text-gray-600 shadow-sm border border-gray-200'">
                     {{ isAdmin ? '退出管理' : '管理员登录' }}
                 </button>
             </div>
