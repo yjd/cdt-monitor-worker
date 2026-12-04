@@ -25,6 +25,19 @@
             scrollbar-width: none;
         }
 
+        @media (min-width: 1024px) {
+            .admin-top-grid {
+                align-items: stretch;
+            }
+            .admin-log-panel {
+                height: 0;
+                min-height: 100%;
+            }
+            .admin-log-scroll {
+                max-height: none;
+            }
+        }
+
         .glass-panel {
             background: rgba(255, 255, 255, 0.65);
             backdrop-filter: blur(40px);
@@ -1309,7 +1322,7 @@
                         </div>
                 </div>
 
-                <div class="glass-panel rounded-[32px] md:rounded-[40px] p-5 md:p-6 relative overflow-hidden">
+                <div class="glass-panel rounded-[32px] md:rounded-[40px] p-5 md:p-6 relative overflow-hidden flex flex-col admin-log-panel">
                         <div class="flex flex-wrap items-center justify-between gap-3 mb-5 md:mb-6">
                             <div class="flex items-center gap-3 md:gap-4">
                                 <h3 class="text-base md:text-lg font-bold text-[#1C1C1E]">系统日志</h3>
@@ -1342,7 +1355,8 @@
 
                         <!-- 桌面端：表格布局 -->
                         <div
-                            class="hidden md:block overflow-auto max-h-96 no-scrollbar bg-white/30 rounded-2xl border border-white/40">
+                            class="hidden md:block flex-1 min-h-0 max-h-96 admin-log-scroll bg-white/30 rounded-2xl border border-white/40"
+                            style="overflow: auto;">
                             <table class="w-full text-left border-collapse">
                                 <thead class="bg-gray-50/50 sticky top-0 backdrop-blur-md">
                                     <tr>
@@ -1389,7 +1403,7 @@
 
                         <!-- 移动端：卡片列表布局 -->
                         <div
-                            class="md:hidden overflow-y-auto max-h-96 no-scrollbar bg-white/30 rounded-2xl border border-white/40">
+                            class="md:hidden overflow-y-auto max-h-96 bg-white/30 rounded-2xl border border-white/40">
                             <div v-if="systemLogs.length === 0" class="py-12 text-center text-gray-400 text-xs">
                                 暂无{{ currentLogTab === 'action' ? '动作' : '心跳' }}记录
                             </div>
