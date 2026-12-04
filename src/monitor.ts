@@ -133,10 +133,13 @@ export class Monitor {
     const tgMaxCount = Number.isFinite(tgMaxCountRaw) && tgMaxCountRaw >= 0 ? tgMaxCountRaw : 50;
 
     const accounts = await this.store.getAccounts();
+    const lastHb = await this.store.getLastHeartbeatTime();
+    const shouldLogHeartbeat = currentTime - lastHb >= 300;
     const logs: string[] = [];
 
-    for (const account of accounts) {
-      const logPrefix = `[${account.access_key_id}]`;
+    for (let idx = 0; idx < accounts.length; idx++) {
+      const account = accounts[idx];
+      const logPrefix = `(${idx + 1})[${maskAccessKey(account.access_key_id)}]`;
       const actions: string[] = [];
       let forceRefresh = false;
       let statusTransformed = false;
@@ -292,9 +295,8 @@ export class Monitor {
 
       const actionLog = actions.length ? actions.join(', ') : '无动作';
       const logLine = `${logPrefix} ${actionLog} | ${trafficDesc} | ${status} | ${apiStatusLog}`;
-      // 心跳日志降频：有动作立即记；无动作时 5 分钟记一条（原版每分钟记，但 D1 按行计费，降频可大幅减少读写量）
-      const lastHb = await this.store.getLastHeartbeatTime();
-      if (actions.length > 0 || currentTime - lastHb >= 300) {
+      // 心跳日志降频：有动作立即记；无动作时 5 分钟记一轮（在循环外统一判断，确保所有实例都能记录）
+      if (actions.length > 0 || shouldLogHeartbeat) {
         await this.store.addLog('heartbeat', logLine);
       }
       logs.push(logLine);
