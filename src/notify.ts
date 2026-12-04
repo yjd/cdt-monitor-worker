@@ -342,7 +342,7 @@ export class Notifier {
     let success = 0;
 
     // Email
-    if ((this.cfg['notify_email_enabled'] ?? '1') === '1' && this.cfg['notify_email']) {
+    if ((this.cfg['notify_email_enabled'] ?? '0') === '1' && this.cfg['notify_email']) {
       attempt++;
       const html = renderEmailTemplate(title, summary, details, type);
       const res = await sendMail(this.cfg, this.cfg['notify_email'], `CDT通知 - ${title}`, html);

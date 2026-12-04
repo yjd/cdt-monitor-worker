@@ -129,6 +129,8 @@ export class Monitor {
     const tgEnabled = settings['notify_tg_enabled'] === '1';
     const tgIntervalRaw = parseInt(settings['notify_tg_interval'] ?? '60', 10);
     const tgIntervalSec = (Number.isFinite(tgIntervalRaw) && tgIntervalRaw >= 0 ? tgIntervalRaw : 60) * 60;
+    const tgMaxCountRaw = parseInt(settings['notify_tg_max_count'] ?? '50', 10);
+    const tgMaxCount = Number.isFinite(tgMaxCountRaw) && tgMaxCountRaw >= 0 ? tgMaxCountRaw : 50;
 
     const accounts = await this.store.getAccounts();
     const logs: string[] = [];
@@ -140,6 +142,7 @@ export class Monitor {
       let statusTransformed = false;
       let traffic = account.traffic_used;
       let status = account.instance_status || 'Unknown';
+      const prevStatus = status;
       let publicIp = account.public_ip || '';
       let apiStatusLog = '';
       let lastUpdate = account.updated_at || 0;
@@ -206,6 +209,7 @@ export class Monitor {
         }
 
         await this.store.updateAccountStatus(account.id, traffic, status, newUpdateTime, publicIp);
+        await this.resetTgWarnCountIfRunning(account.id, prevStatus, status, settings);
       } else {
         const timeLeft = currentInterval - (currentTime - lastUpdate);
         apiStatusLog = `缓存(${timeLeft}s)`;
@@ -216,6 +220,9 @@ export class Monitor {
       const usagePercent = maxTraffic > 0 ? Math.round((traffic / maxTraffic) * 10000) / 100 : 0;
       let trafficDesc = `流量:${usagePercent}%`;
       const isOverThreshold = usagePercent >= threshold;
+
+      const tgWarnCountKey = `tg_warn_count_${account.id}`;
+      let tgWarnCount = parseInt(settings[tgWarnCountKey] || '0', 10) || 0;
 
       if (isOverThreshold) {
         trafficDesc += '[警告]';
@@ -236,20 +243,27 @@ export class Monitor {
           const tgWarnKey = `tg_last_warn_${account.id}`;
           const lastTgWarn = parseInt(settings[tgWarnKey] || '0', 10) || 0;
           const tgCooldownActive = tgIntervalSec > 0 && currentTime - lastTgWarn < tgIntervalSec;
+          const tgLimitReached = tgMaxCount > 0 && tgWarnCount >= tgMaxCount;
           const mailRes = await notifier.sendTrafficWarning(
             account.access_key_id,
             traffic,
             usagePercent,
             actions.join(',') || '超限',
             threshold,
-            { skipTelegram: tgCooldownActive },
+            { skipTelegram: tgCooldownActive || tgLimitReached },
           );
-          if (tgEnabled && !tgCooldownActive && (mailRes === true || !String(mailRes).includes('TG:'))) {
+          if (tgEnabled && !tgCooldownActive && !tgLimitReached && (mailRes === true || !String(mailRes).includes('TG:'))) {
             await this.store.saveSetting(tgWarnKey, currentTime);
             settings[tgWarnKey] = String(currentTime);
+            tgWarnCount += 1;
+            await this.store.saveSetting(tgWarnCountKey, tgWarnCount);
+            settings[tgWarnCountKey] = String(tgWarnCount);
           }
           await this.logNotificationResult(mailRes, account.access_key_id);
         }
+      } else if (tgWarnCount > 0) {
+        await this.store.saveSetting(tgWarnCountKey, 0);
+        settings[tgWarnCountKey] = '0';
       }
 
       // ---- 4. 保活逻辑 ----
@@ -332,6 +346,7 @@ export class Monitor {
           publicIp = info.publicIp;
         }
         await this.store.updateAccountStatus(account.id, traffic, status, newUpdateTime, publicIp);
+        await this.resetTgWarnCountIfRunning(account.id, cachedStatus, status, settings);
       }
 
       const usagePercent = account.max_traffic > 0 ? Math.round((traffic / account.max_traffic) * 10000) / 100 : 0;
@@ -363,6 +378,23 @@ export class Monitor {
     return { data, system_last_run: await this.store.getLastRunTime() };
   }
 
+  /** 当实例从非运行状态恢复为 Running 时重置 TG 连续告警计数 */
+  private async resetTgWarnCountIfRunning(
+    accountId: number,
+    prevStatus: string,
+    newStatus: string,
+    settings?: Record<string, string>,
+  ): Promise<void> {
+    if (prevStatus !== 'Running' && newStatus === 'Running') {
+      const key = `tg_warn_count_${accountId}`;
+      const current = settings ? parseInt(settings[key] || '0', 10) || 0 : 1;
+      if (current > 0) {
+        await this.store.saveSetting(key, 0);
+        if (settings) settings[key] = '0';
+      }
+    }
+  }
+
   /** 手动刷新单个账号 — 对应 refreshAccount */
   async refreshAccount(id: number): Promise<boolean | { success: boolean; billing_error: string }> {
     const target = await this.store.getAccountById(id);
@@ -381,8 +413,8 @@ export class Monitor {
       await this.store.addDailyStat(id, traffic);
     }
     await this.store.updateAccountStatus(id, finalTraffic, status, currentTime, publicIp);
-
     const settings = await this.store.getAllSettings();
+    await this.resetTgWarnCountIfRunning(id, target.instance_status || 'Unknown', status, settings);
     const billingEnabled = settings['enable_billing'] === '1';
     if (!billingEnabled) return true;
 

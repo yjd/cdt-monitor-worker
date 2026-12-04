@@ -35,8 +35,9 @@
 
 1. **连接仓库**
    - Dashboard → Workers & Pages → **Create** → **Workers** → **Deploy with Git**
-   - 授权 GitHub → 选择 `kfqkfy/cdt-monitor-worker` → 分支 `main`
-   - 构建/部署命令保持默认（`npm run deploy`） //cloudflare面板部署到这步就全部完成
+   - 授权 GitHub → 选择 `yjd/cdt-monitor-worker` → 分支 `main`
+   - 构建命令默认留空/部署命令保持默认（`npx wrangler deploy`）
+   - 启用预览构建 关闭 //cloudflare面板部署到这步就全部完成
 2. **添加 Cron 触发器**（监控需要，可选但建议）
    - **Settings** → **Triggers** → **Cron Triggers** → `* * * * *`
 3. **初始化表结构**（首次部署后执行一次）
@@ -53,9 +54,17 @@
 只需 Node.js 18+，一条命令：
 
 ```bash
-git clone git@github.com:kfqkfy/cdt-monitor-worker.git
+git clone git@github.com:yjd/cdt-monitor-worker.git
 cd cdt-monitor-worker
 ./deploy.sh
+```
+Win10 命令：
+
+```bash
+git clone git@github.com:yjd/cdt-monitor-worker.git
+cd cdt-monitor-worker
+npx wrangler login
+npx wrangler deploy
 ```
 
 脚本自动完成：登录检查（首次打开浏览器授权）→ 部署（D1 自动创建/复用）→ 初始化表结构。**重复运行安全**。

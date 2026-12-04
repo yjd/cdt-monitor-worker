@@ -378,7 +378,7 @@ async function getConfigForFrontend(store: Store): Promise<any> {
     api_interval: parseInt(settings['api_interval'] || '600', 10) || 600,
     enable_billing: settings['enable_billing'] === '1',
     Notification: {
-      email_enabled: settings['notify_email_enabled'] !== '0',
+      email_enabled: settings['notify_email_enabled'] === '1',
       email: settings['notify_email'] || '',
       host: settings['notify_host'] || '',
       port: parseInt(settings['notify_port'] || '465', 10),
@@ -392,6 +392,10 @@ async function getConfigForFrontend(store: Store): Promise<any> {
         interval: (() => {
           const v = parseInt(settings['notify_tg_interval'] ?? '60', 10);
           return Number.isFinite(v) && v >= 0 ? v : 60;
+        })(),
+        max_count: (() => {
+          const v = parseInt(settings['notify_tg_max_count'] ?? '50', 10);
+          return Number.isFinite(v) && v >= 0 ? v : 50;
         })(),
         proxy_type: settings['notify_tg_proxy_type'] || 'none',
         proxy_url: settings['notify_tg_proxy_url'] || '',
@@ -448,6 +452,8 @@ async function saveConfig(store: Store, data: any): Promise<{ passwordChanged: b
   }
   const tgIntervalRaw = Number(tg.interval);
   const tgInterval = Number.isFinite(tgIntervalRaw) && tgIntervalRaw >= 0 ? Math.floor(tgIntervalRaw) : 60;
+  const tgMaxCountRaw = Number(tg.max_count);
+  const tgMaxCount = Number.isFinite(tgMaxCountRaw) && tgMaxCountRaw >= 0 ? Math.floor(tgMaxCountRaw) : 50;
 
   const nextSettings: Record<string, string> = {
     admin_password: String(data.admin_password || ''),
@@ -471,6 +477,7 @@ async function saveConfig(store: Store, data: any): Promise<{ passwordChanged: b
     notify_tg_token: String(tg.token || ''),
     notify_tg_chat_id: String(tg.chat_id || ''),
     notify_tg_interval: String(tgInterval),
+    notify_tg_max_count: String(tgMaxCount),
     notify_tg_proxy_type: String(tg.proxy_type || 'none'),
     notify_tg_proxy_url: String(tg.proxy_url || ''),
     notify_tg_proxy_ip: String(tg.proxy_ip || ''),

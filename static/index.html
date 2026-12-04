@@ -1186,6 +1186,12 @@
                                     class="w-full glass-input rounded-xl px-4 py-2 text-sm">
                             </div>
                             <div class="space-y-1">
+                                <label class="text-xs font-medium text-gray-500 ml-2">最大发送条数</label>
+                                <input v-model.number="config.Notification.telegram.max_count" type="number" min="0"
+                                    placeholder="默认 50 条 (0 表示不限制)"
+                                    class="w-full glass-input rounded-xl px-4 py-2 text-sm">
+                            </div>
+                            <div class="space-y-1">
                                 <label class="text-xs font-medium text-gray-500 ml-2">代理服务器类型</label>
                                 <select v-model="config.Notification.telegram.proxy_type"
                                     class="w-full glass-input rounded-xl px-4 py-2 text-sm appearance-none cursor-pointer">
@@ -1950,8 +1956,8 @@
                     keep_alive: false,
                     enable_schedule_email: false,
                     Notification: {
-                        email_enabled: true, email: '', host: '', port: 465, secure: 'ssl', username: '', password: '',
-                        telegram: { enabled: false, token: '', chat_id: '', proxy_type: 'none', proxy_url: '', proxy_ip: '', proxy_port: '', proxy_user: '', proxy_pass: '' },
+                        email_enabled: false, email: '', host: '', port: 465, secure: 'ssl', username: '', password: '',
+                        telegram: { enabled: false, token: '', chat_id: '', interval: 60, max_count: 50, proxy_type: 'none', proxy_url: '', proxy_ip: '', proxy_port: '', proxy_user: '', proxy_pass: '' },
                         webhook: { enabled: false, url: '', method: 'GET', request_type: 'JSON', headers: '', body: '' }
                     },
                     Accounts: []
@@ -2445,16 +2451,21 @@
 
                         if (!data.Notification) {
                             data.Notification = {
-                                email_enabled: true, email: '', host: '', port: 465, secure: 'ssl', username: '', password: '',
-                                telegram: { enabled: false, token: '', chat_id: '', interval: 60, proxy_type: 'none', proxy_url: '', proxy_ip: '', proxy_port: '', proxy_user: '', proxy_pass: '' },
+                                email_enabled: false, email: '', host: '', port: 465, secure: 'ssl', username: '', password: '',
+                                telegram: { enabled: false, token: '', chat_id: '', interval: 60, max_count: 50, proxy_type: 'none', proxy_url: '', proxy_ip: '', proxy_port: '', proxy_user: '', proxy_pass: '' },
                                 webhook: { enabled: false, url: '', method: 'GET' }
                             };
                         } else {
-                            if (typeof data.Notification.email_enabled === 'undefined') data.Notification.email_enabled = true;
+                            if (typeof data.Notification.email_enabled === 'undefined') data.Notification.email_enabled = false;
                             if (!data.Notification.telegram) {
                                 data.Notification.telegram = { enabled: false, token: '', chat_id: '', interval: 60, proxy_type: 'none', proxy_url: '', proxy_ip: '', proxy_port: '', proxy_user: '', proxy_pass: '' };
-                            } else if (typeof data.Notification.telegram.interval === 'undefined' || data.Notification.telegram.interval === null || data.Notification.telegram.interval === '') {
-                                data.Notification.telegram.interval = 60;
+                            } else {
+                                if (typeof data.Notification.telegram.interval === 'undefined' || data.Notification.telegram.interval === null || data.Notification.telegram.interval === '') {
+                                    data.Notification.telegram.interval = 60;
+                                }
+                                if (typeof data.Notification.telegram.max_count === 'undefined' || data.Notification.telegram.max_count === null || data.Notification.telegram.max_count === '') {
+                                    data.Notification.telegram.max_count = 50;
+                                }
                             }
                             if (!data.Notification.webhook) {
                                 data.Notification.webhook = { enabled: false, url: '', method: 'GET', request_type: 'JSON', headers: '', body: '' };
