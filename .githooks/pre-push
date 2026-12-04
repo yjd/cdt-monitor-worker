@@ -1,0 +1,31 @@
+#!/bin/sh
+TAG=$(git describe --tags --always 2>/dev/null || echo "")
+COMMIT_DATE=$(git log -1 --format="%cd" --date=format:"%Y-%m-%d %H:%M:%S" 2>/dev/null || echo "")
+
+if [ -z "$TAG" ] || [ -z "$COMMIT_DATE" ]; then
+  exit 0
+fi
+
+VERSION="${TAG} ${COMMIT_DATE}"
+TARGET="static/version.json"
+EXPECTED=$(printf '{\n  "version": "%s"\n}' "$VERSION")
+CURRENT=""
+if [ -f "$TARGET" ]; then
+  CURRENT=$(tr -d '\r' < "$TARGET")
+fi
+
+if [ "$CURRENT" = "$EXPECTED" ]; then
+  exit 0
+fi
+
+printf '%s\n' "$EXPECTED" > "$TARGET"
+HEAD_TAGS=$(git tag --points-at HEAD)
+if SKIP_VERSION_HOOK=1 GIT_COMMITTER_DATE="$COMMIT_DATE" git commit --amend --no-edit --no-verify -- "$TARGET" >/dev/null 2>&1; then
+  for t in $HEAD_TAGS; do
+    git tag -f "$t" HEAD >/dev/null 2>&1
+  done
+fi
+
+echo "[pre-push] 已自动更新 static/version.json 为: ${VERSION}"
+echo "[pre-push] 请重新执行 git push 完成同步。"
+exit 1

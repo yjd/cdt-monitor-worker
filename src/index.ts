@@ -39,30 +39,35 @@ async function hmacSign(secret: string, data: string): Promise<string> {
 class Auth {
   constructor(private store: Store, private secret: string) {}
 
-  async createSession(): Promise<string> {
-    const payload = `${Date.now()}.${crypto.randomUUID()}`;
+  async createSession(sessionVersion: string): Promise<string> {
+    const payload = `${Date.now()}.${crypto.randomUUID()}.${sessionVersion}`;
     const sig = await hmacSign(this.secret, payload);
     return `${payload}.${sig}`;
   }
 
-  async verify(token: string | null): Promise<boolean> {
+  async verify(token: string | null, expectedVersion: string): Promise<boolean> {
     if (!token) return false;
     const parts = token.split('.');
-    if (parts.length !== 3) return false;
-    const payload = `${parts[0]}.${parts[1]}`;
+    if (parts.length !== 4) return false;
+    const payload = `${parts[0]}.${parts[1]}.${parts[2]}`;
     const sig = await hmacSign(this.secret, payload);
     const a = Buffer.from(sig, 'hex');
-    const b = Buffer.from(parts[2], 'hex');
+    const b = Buffer.from(parts[3], 'hex');
     if (a.length !== b.length) return false;
     let diff = 0;
     for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
     if (diff !== 0) return false;
+    if (parts[2] !== expectedVersion) return false;
     const ts = parseInt(parts[0], 10);
     return Date.now() - ts < SESSION_TTL * 1000;
   }
 
-  sessionCookie(token: string): string {
-    return `${COOKIE_NAME}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_TTL}`;
+  sessionCookie(token: string, isSecure = true): string {
+    return `${COOKIE_NAME}=${token}; Path=/; HttpOnly; SameSite=Lax;${isSecure ? ' Secure;' : ''} Max-Age=${SESSION_TTL}`;
+  }
+
+  clearCookie(isSecure = true): string {
+    return `${COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax;${isSecure ? ' Secure;' : ''} Max-Age=0`;
   }
 }
 
@@ -82,8 +87,6 @@ export default {
     }
 
     // 仅保留 ?action= 路由（兼容原版前端模板）
-    const auth = new Auth(store, env.SESSION_SECRET || 'cdt-monitor-default-secret');
-
     try {
       // ---- 公开接口 ----
       if (action === 'check_init') {
@@ -96,6 +99,13 @@ export default {
         }
       }
 
+      const isSecure = url.protocol === 'https:' || request.headers.get('X-Forwarded-Proto') === 'https';
+      const [sessionSecret, sessionVersion] = await Promise.all([
+        env.SESSION_SECRET ? Promise.resolve(env.SESSION_SECRET) : store.getOrCreateSessionSecret(),
+        store.getSessionVersion(),
+      ]);
+      const auth = new Auth(store, sessionSecret);
+
       if (action === 'setup') {
         const settings = await store.getAllSettings();
         if (store.isInitialized(settings)) {
@@ -104,8 +114,8 @@ export default {
         const data: any = await request.json();
         try {
           await saveConfig(store, data);
-          const token = await auth.createSession();
-          return json({ success: true }, 200, { 'Set-Cookie': auth.sessionCookie(token) });
+          const token = await auth.createSession(sessionVersion);
+          return json({ success: true }, 200, { 'Set-Cookie': auth.sessionCookie(token, isSecure) });
         } catch (e: any) {
           return json({ success: false, message: e?.message || 'Setup failed' });
         }
@@ -113,19 +123,35 @@ export default {
 
       if (action === 'login') {
         const ip = clientIp(request);
-        const attempts = await store.getRecentFailedAttempts(ip, 900);
-        if (attempts >= 5) {
+        const [ipAttempts, globalAttempts] = await Promise.all([
+          store.getRecentFailedAttempts(ip, 900),
+          store.getRecentGlobalFailedAttempts(900),
+        ]);
+        if (ipAttempts >= 5) {
           await store.addLog('warning', `登录被锁定: IP ${ip} 尝试次数过多`);
           return json({ success: false, message: '错误次数过多，请 15 分钟后再试。' });
         }
-        const { password } = (await request.json()) as any;
+        if (globalAttempts >= 20) {
+          await store.addLog('warning', `登录触发全局锁定: IP ${ip}（15 分钟内全局失败 ${globalAttempts} 次）`);
+          return json({ success: false, message: '系统错误尝试过多，已临时锁定，请 15 分钟后再试。' });
+        }
+        let body: any;
+        try {
+          body = await request.json();
+        } catch {
+          return json({ success: false, message: '请求格式错误' }, 400);
+        }
+        const password = body?.password;
+        if (typeof password !== 'string' || !password) {
+          return json({ success: false, message: '请输入密码' }, 400);
+        }
         const settings = await store.getAllSettings();
         const adminPass = settings['admin_password'] || '';
         if (adminPass && password === adminPass) {
           await store.clearLoginAttempts(ip);
           await store.addLog('info', `管理员登录成功 [IP: ${ip}]`);
-          const token = await auth.createSession();
-          return json({ success: true }, 200, { 'Set-Cookie': auth.sessionCookie(token) });
+          const token = await auth.createSession(sessionVersion);
+          return json({ success: true }, 200, { 'Set-Cookie': auth.sessionCookie(token, isSecure) });
         }
         await store.recordLoginAttempt(ip);
         await store.addLog('warning', `管理员登录失败 [IP: ${ip}]`);
@@ -134,17 +160,17 @@ export default {
 
       if (action === 'check_login') {
         const cookie = getCookie(request, COOKIE_NAME);
-        return json({ logged_in: await auth.verify(cookie) });
+        return json({ logged_in: await auth.verify(cookie, sessionVersion) });
       }
 
       if (action === 'get_status') {
-        const isAdmin = await auth.verify(getCookie(request, COOKIE_NAME));
+        const isAdmin = await auth.verify(getCookie(request, COOKIE_NAME), sessionVersion);
         return json(await monitor.getStatusForFrontend(isAdmin));
       }
 
       // ---- 需鉴权接口 ----
       const cookie = getCookie(request, COOKIE_NAME);
-      if (!(await auth.verify(cookie))) {
+      if (!(await auth.verify(cookie, sessionVersion))) {
         return json({ error: 'Unauthorized' }, 403);
       }
 
@@ -161,7 +187,12 @@ export default {
         case 'save_config': {
           const data = await request.json();
           try {
-            await saveConfig(store, data);
+            const { passwordChanged } = await saveConfig(store, data);
+            if (passwordChanged) {
+              const nextVersion = await store.bumpSessionVersion();
+              const nextToken = await auth.createSession(nextVersion);
+              return json({ success: true }, 200, { 'Set-Cookie': auth.sessionCookie(nextToken, isSecure) });
+            }
             return json({ success: true });
           } catch (err: any) {
             const msg = String(err?.message || '');
@@ -279,14 +310,15 @@ export default {
           return json({ data });
         }
         case 'logout': {
-          return json({ success: true }, 200, { 'Set-Cookie': `${COOKIE_NAME}=; Path=/; HttpOnly; Max-Age=0` });
+          await store.bumpSessionVersion();
+          return json({ success: true }, 200, { 'Set-Cookie': auth.clearCookie(isSecure) });
         }
         default:
           return json({ error: 'Not Found', message: `Unknown action: ${action}` }, 404);
       }
     } catch (e: any) {
-      const msg = e?.message || String(e);
-      return json({ error: `Internal Serverless Error: ${msg}` }, 500);
+      console.error('Unhandled worker error:', e);
+      return json({ error: 'Internal Server Error' }, 500);
     }
   },
 
@@ -400,7 +432,7 @@ async function getConfigForFrontend(store: Store): Promise<any> {
   return config;
 }
 
-async function saveConfig(store: Store, data: any): Promise<void> {
+async function saveConfig(store: Store, data: any): Promise<{ passwordChanged: boolean }> {
   const N = data.Notification || {};
   const tg = N.telegram || {};
   const wh = N.webhook || {};
@@ -480,5 +512,10 @@ async function saveConfig(store: Store, data: any): Promise<void> {
     ),
   );
 
+  const passwordChanged =
+    Boolean(existingSettings['admin_password']) &&
+    existingSettings['admin_password'] !== nextSettings['admin_password'];
+
   await store.batch(stmts);
+  return { passwordChanged };
 }

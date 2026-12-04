@@ -144,6 +144,32 @@ export class Store {
     return !!settings['admin_password'];
   }
 
+  async getSessionVersion(): Promise<string> {
+    return (await this.getSetting('session_version', '1')) || '1';
+  }
+
+  async bumpSessionVersion(): Promise<string> {
+    const cur = parseInt((await this.getSetting('session_version', '1')) || '1', 10) || 1;
+    const next = String(cur + 1);
+    await this.saveSetting('session_version', next);
+    return next;
+  }
+
+  async getOrCreateSessionSecret(): Promise<string> {
+    const existing = await this.getSetting('session_secret');
+    if (existing) return existing;
+    const bytes = new Uint8Array(32);
+    crypto.getRandomValues(bytes);
+    const generated = Array.from(bytes)
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+    await this.db
+      .prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)')
+      .bind('session_secret', generated)
+      .run();
+    return (await this.getSetting('session_secret')) || generated;
+  }
+
   // ============ accounts ============
   async getAccounts(): Promise<Account[]> {
     const { results } = await this.db.prepare('SELECT * FROM accounts ORDER BY sort_order ASC, id ASC').all<any>();
@@ -383,6 +409,14 @@ export class Store {
     const row = await this.db
       .prepare('SELECT COUNT(*) AS c FROM login_attempts WHERE ip = ? AND attempt_time > ?')
       .bind(ip, now() - windowSeconds)
+      .first<{ c: number }>();
+    return row ? Number(row.c) : 0;
+  }
+
+  async getRecentGlobalFailedAttempts(windowSeconds = 900): Promise<number> {
+    const row = await this.db
+      .prepare('SELECT COUNT(*) AS c FROM login_attempts WHERE attempt_time > ?')
+      .bind(now() - windowSeconds)
       .first<{ c: number }>();
     return row ? Number(row.c) : 0;
   }

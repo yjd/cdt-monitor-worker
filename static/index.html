@@ -572,10 +572,10 @@
         <header class="w-full max-w-5xl page-wide flex justify-between items-center mb-10 px-2">
             <div>
                 <h1 class="text-2xl font-bold tracking-tight text-[#1C1C1E]">CDT Monitor</h1>
-                <p class="text-xs font-semibold tracking-widest text-gray-400 uppercase mt-1">Status & Control</p>
+                <p class="text-xs font-semibold tracking-wider text-gray-400 mt-1" :class="{ 'uppercase tracking-widest': !appVersion }">{{ appVersion || 'Status & Control' }}</p>
             </div>
 
-            <div class="flex items-center" style="gap: 12px;">
+            <div class="flex items-center flex-wrap justify-end" style="gap: 12px;">
                 <button v-if="isAdmin && initialized && !checkingLogin && !criticalError" @click="openInstanceModal()"
                     class="tap-effect px-4 py-2 rounded-full text-sm font-medium transition-all duration-300 bg-white text-[#1C1C1E] shadow-sm border border-gray-200 hover:bg-gray-50">
                     实例管理
@@ -695,8 +695,8 @@
                             <template v-if="item.publicIp">
                                 <button type="button" @click="toggleIpVisibility(item.id)"
                                     class="p-1 rounded-md text-gray-400 hover:text-[#1C1C1E] hover:bg-white/70 transition-colors flex items-center justify-center"
-                                    :title="revealedIpMap[item.id] ? '隐藏IP' : '显示完整IP'">
-                                    <svg v-if="!revealedIpMap[item.id]" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
+                                    :title="!maskedIpMap[item.id] ? '隐藏IP' : '显示完整IP'">
+                                    <svg v-if="maskedIpMap[item.id]" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
                                         fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
                                         <circle cx="12" cy="12" r="3"/>
@@ -1874,6 +1874,7 @@
                 const toast = ref({ visible: false, message: '', type: 'success' });
                 let toastTimer = null;
                 const criticalError = ref(null);
+                const appVersion = ref('');
 
                 const initialized = ref(true);
                 const loadingCheckInit = ref(true);
@@ -2023,8 +2024,20 @@
                     }
                 };
 
+                const fetchVersion = async () => {
+                    try {
+                        const res = await fetch('version.json', { cache: 'no-store' });
+                        if (!res.ok) return;
+                        const data = await res.json();
+                        if (data?.version) appVersion.value = data.version;
+                    } catch (e) {
+                        // ignore
+                    }
+                };
+
                 const checkLoginStatus = async () => {
                     checkingLogin.value = true;
+                    fetchVersion();
                     try {
                         const res = await fetch('?action=check_login');
                         const data = await res.json();
@@ -2405,6 +2418,7 @@
                         const data = await res.json();
                         if (data.success) {
                             isAdmin.value = true;
+                            fetchVersion();
                             showLoginModal.value = false;
                             passwordInput.value = '';
                             fetchConfig();
@@ -2736,7 +2750,7 @@
                     return str;
                 };
 
-                const revealedIpMap = ref({});
+                const maskedIpMap = ref({});
                 const maskPublicIp = (ip) => {
                     if (!ip) return '-';
                     const parts = String(ip).trim().split('.');
@@ -2745,10 +2759,10 @@
                 };
                 const formatCardIp = (item) => {
                     if (!item?.publicIp) return '-';
-                    return revealedIpMap.value[item.id] ? item.publicIp : maskPublicIp(item.publicIp);
+                    return maskedIpMap.value[item.id] ? maskPublicIp(item.publicIp) : item.publicIp;
                 };
                 const toggleIpVisibility = (id) => {
-                    revealedIpMap.value[id] = !revealedIpMap.value[id];
+                    maskedIpMap.value[id] = !maskedIpMap.value[id];
                 };
                 const copyPublicIp = async (ip) => {
                     if (!ip) return;
@@ -3145,7 +3159,7 @@
                 });
 
                 return {
-                    statusData, loading, isAdmin, checkingLogin, showLoginModal, passwordInput, config, initialized, loadingCheckInit, setupData, criticalError,
+                    statusData, loading, isAdmin, checkingLogin, appVersion, showLoginModal, passwordInput, config, initialized, loadingCheckInit, setupData, criticalError,
                     regionSearchFocus, aliyunRegions, refreshingMap, systemLogs, cronWarning,
                     showChartModal, chartLoading, chartMode, currentChartAccount, openChart, closeChart, switchChartMode, isChartEmpty,
                     isOperatingMap, draggingCardId, dragOverCardId, dragArmedCardId,
@@ -3153,7 +3167,7 @@
                     draggingRowIdx, dragOverRowIdx, dragArmedRowIdx, armRowDrag, disarmRowDrag, onRowDragStart, onRowDragOver, onRowDragLeave, onRowDragEnd, onRowDrop,
                     toggleInstance, instanceActionConfirmTarget, executingInstanceAction, cancelInstanceAction, confirmInstanceAction,
                     confirmDialogState, confirmDialogBusy, cancelConfirmDialog, acceptConfirmDialog,
-                    toggleAdmin, performLogin, saveConfig, savingConfig, showInstanceModal, openInstanceModal, closeInstanceModal, saveSingleAccount, savingAccountMap, expandedAccountMap, isAccountExpanded, toggleAccountExpand, isAllAccountsExpanded, toggleAllAccountsExpand, refreshingInstanceTable, refreshInstanceTable, showPasteModal, pasteYamlText, closePasteModal, confirmPasteImport, deleteConfirmTarget, removingAccount, cancelDeleteAccount, confirmDeleteAccount, maskAccessKey, revealedIpMap, formatCardIp, toggleIpVisibility, copyPublicIp, formatScheduleSummary, getRegionName, editingTargetId, toast, hideToast, sendTestEmail, sendingEmail, addAccount, removeAccount, exportAllAccounts, triggerImportAllAccounts, exportSingleAccount, triggerImportSingleAccount, getInstanceStatusColor, performSetup, refreshSingle, fetchLogs,
+                    toggleAdmin, performLogin, saveConfig, savingConfig, showInstanceModal, openInstanceModal, closeInstanceModal, saveSingleAccount, savingAccountMap, expandedAccountMap, isAccountExpanded, toggleAccountExpand, isAllAccountsExpanded, toggleAllAccountsExpand, refreshingInstanceTable, refreshInstanceTable, showPasteModal, pasteYamlText, closePasteModal, confirmPasteImport, deleteConfirmTarget, removingAccount, cancelDeleteAccount, confirmDeleteAccount, maskAccessKey, maskedIpMap, formatCardIp, toggleIpVisibility, copyPublicIp, formatScheduleSummary, getRegionName, editingTargetId, toast, hideToast, sendTestEmail, sendingEmail, addAccount, removeAccount, exportAllAccounts, triggerImportAllAccounts, exportSingleAccount, triggerImportSingleAccount, getInstanceStatusColor, performSetup, refreshSingle, fetchLogs,
                     currentLogTab, clearLogs, logAutoRefresh,
                     currentNotifyTab, testingTelegram, testingWebhook, sendTestTelegram, sendTestWebhook
                 };

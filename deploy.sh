@@ -8,6 +8,7 @@
 # ============================================================
 set -euo pipefail
 cd "$(dirname "$0")"
+[ -d .git ] && git config core.hooksPath .githooks >/dev/null 2>&1 || true
 
 BOLD='\033[1m'; GREEN='\033[32m'; YELLOW='\033[33m'; RED='\033[31m'; NC='\033[0m'
 info()  { echo -e "${GREEN}✔${NC} $1"; }
