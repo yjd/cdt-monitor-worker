@@ -139,7 +139,7 @@ export class Monitor {
 
     for (let idx = 0; idx < accounts.length; idx++) {
       const account = accounts[idx];
-      const logPrefix = `(${idx + 1})[${maskAccessKey(account.access_key_id)}]`;
+      const logPrefix = `[${maskAccessKey(account.access_key_id)}](${idx + 1})`;
       const actions: string[] = [];
       let forceRefresh = false;
       let statusTransformed = false;
