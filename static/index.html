@@ -644,8 +644,6 @@
                                 :title="isAdmin && statusData.length > 1 ? '按住拖动调整顺序' : ''"
                                 class="px-2 py-1 bg-gray-100/60 rounded-lg text-[10px] font-bold tracking-wider text-gray-500 uppercase border border-white/50 whitespace-nowrap shrink-0">{{
                                 item.regionName }}</span>
-                            <span v-if="cardSyncState === 'fetching'" class="text-[11px] font-medium whitespace-nowrap" style="color: #16a34a;">请求新数据</span>
-                            <span v-else-if="cardSyncState === 'updated'" class="text-[11px] font-medium whitespace-nowrap" style="color: #16a34a;">数据已更新</span>
                         </div>
 
                         <div class="flex items-center justify-end shrink-0 ml-auto" style="gap: 2px;">
@@ -757,7 +755,8 @@
                     </div>
                     <div class="flex justify-between items-center">
                         <span class="text-sm font-medium text-gray-500">更新时间</span>
-                        <span class="text-sm font-medium text-gray-400 font-mono">{{ item.lastUpdated ? item.lastUpdated.split(' ')[1] : '-' }}</span>
+                        <span class="text-sm font-medium font-mono"
+                            :class="updatedTimeRedMap[item.id] ? 'text-red-500' : 'text-gray-400'">{{ item.lastUpdated ? item.lastUpdated.split(' ')[1] : '-' }}</span>
                     </div>
                     <div class="flex justify-between items-center">
                         <span class="text-sm font-medium text-gray-500">账号</span>
@@ -1931,7 +1930,7 @@
                 const loadingCheckInit = ref(true);
                 const regionSearchFocus = ref(-1);
                 const refreshingMap = ref({});
-                const cardSyncState = ref('');
+                const updatedTimeRedMap = ref({});
                 const isOperatingMap = ref({}); // 用于追踪每个实例的操作状态（防止重复点击）
                 const draggingCardId = ref(null);
                 const dragOverCardId = ref(null);
@@ -2026,16 +2025,18 @@
                 };
 
                 const refreshStaleInBackground = async () => {
-                    cardSyncState.value = 'fetching';
                     try {
                         const res = await fetch('?action=get_status&bg=1');
                         const json = await res.json();
                         applyStatusResponse(json);
-                        cardSyncState.value = 'updated';
+                        const nextRed = {};
+                        (statusData.value || []).forEach(item => {
+                            if (item && item.id != null) nextRed[item.id] = true;
+                        });
+                        updatedTimeRedMap.value = nextRed;
                         if (isAdmin.value) fetchLogs();
                     } catch (e) {
                         console.error('Background refresh failed', e);
-                        cardSyncState.value = '';
                     }
                 };
 
@@ -2162,6 +2163,7 @@
                         const res = await fetch('?action=get_status');
                         const json = await res.json();
                         applyStatusResponse(json);
+                        updatedTimeRedMap.value = {};
                     } catch (e) {
                         console.error(e);
                         statusData.value = [];
@@ -2180,6 +2182,8 @@
                         const data = await res.json();
                         if (data.success) {
                             await fetchData();
+                            updatedTimeRedMap.value = { [id]: true };
+                            if (isAdmin.value) fetchLogs();
                         }
                     } catch (e) {
                         console.error(e);
@@ -2492,6 +2496,9 @@
                             isAdmin.value = false;
                             config.value = null;
                             systemLogs.value = [];
+                            (statusData.value || []).forEach(item => {
+                                if (item) delete item.publicIp;
+                            });
                             stopLogPolling();
                         });
                     } else {
@@ -2508,6 +2515,7 @@
                         const data = await res.json();
                         if (data.success) {
                             isAdmin.value = true;
+                            if (data.status) applyStatusResponse(data.status);
                             fetchVersion();
                             showLoginModal.value = false;
                             passwordInput.value = '';
@@ -3317,7 +3325,7 @@
 
                 return {
                     statusData, loading, isAdmin, checkingLogin, appVersion, showLoginModal, passwordInput, config, initialized, loadingCheckInit, setupData, criticalError,
-                    regionSearchFocus, aliyunRegions, refreshingMap, cardSyncState, systemLogs, cronWarning,
+                    regionSearchFocus, aliyunRegions, refreshingMap, updatedTimeRedMap, systemLogs, cronWarning,
                     showChartModal, chartLoading, chartMode, currentChartAccount, openChart, closeChart, switchChartMode, isChartEmpty,
                     isOperatingMap, draggingCardId, dragOverCardId, dragArmedCardId,
                     armCardDrag, disarmCardDrag, onCardDragStart, onCardDragOver, onCardDragLeave, onCardDrop, onCardDragEnd,

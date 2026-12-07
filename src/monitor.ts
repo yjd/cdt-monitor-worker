@@ -442,6 +442,7 @@ export class Monitor {
       await this.store.addDailyStat(id, traffic);
     }
     await this.store.updateAccountStatus(id, finalTraffic, status, currentTime, publicIp);
+    await this.store.addLog('info', `手动刷新实例数据 [${maskAccessKey(target.access_key_id)}]`);
     const settings = await this.store.getAllSettings();
     await this.resetTgWarnCountIfRunning(id, target.instance_status || 'Unknown', status, settings);
     const billingEnabled = settings['enable_billing'] === '1';

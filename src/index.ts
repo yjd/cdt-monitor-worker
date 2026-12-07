@@ -150,8 +150,11 @@ export default {
         if (adminPass && password === adminPass) {
           await store.clearLoginAttempts(ip);
           await store.addLog('info', `管理员登录成功 [IP: ${ip}]`);
-          const token = await auth.createSession(sessionVersion);
-          return json({ success: true }, 200, { 'Set-Cookie': auth.sessionCookie(token, isSecure) });
+          const [token, status] = await Promise.all([
+            auth.createSession(sessionVersion),
+            monitor.getStatusForFrontend(true, { cacheOnly: true }),
+          ]);
+          return json({ success: true, status }, 200, { 'Set-Cookie': auth.sessionCookie(token, isSecure) });
         }
         await store.recordLoginAttempt(ip);
         await store.addLog('warning', `管理员登录失败 [IP: ${ip}]`);
