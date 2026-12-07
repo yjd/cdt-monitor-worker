@@ -436,67 +436,87 @@ async function getConfigForFrontend(store: Store): Promise<any> {
   return config;
 }
 
+type SaveConfigScope = 'all' | 'global' | 'notification' | 'accounts';
+
 async function saveConfig(store: Store, data: any): Promise<{ passwordChanged: boolean }> {
+  const rawScope = String(data?.scope || 'all');
+  const scope: SaveConfigScope =
+    rawScope === 'global' || rawScope === 'notification' || rawScope === 'accounts' ? rawScope : 'all';
+  const saveGlobal = scope === 'all' || scope === 'global';
+  const saveNotification = scope === 'all' || scope === 'notification';
+  const saveAccounts = scope === 'all' || scope === 'accounts';
+
   const N = data.Notification || {};
   const tg = N.telegram || {};
   const wh = N.webhook || {};
   const accounts = Array.isArray(data.Accounts) ? data.Accounts : [];
-  const seenInstanceIds = new Set<string>();
-  for (const acc of accounts) {
-    const instId = String(acc?.instanceId || '').trim();
-    if (!instId) continue;
-    if (seenInstanceIds.has(instId)) {
-      throw new Error(`DUPLICATE_INSTANCE:${instId}`);
+
+  if (saveAccounts) {
+    const seenInstanceIds = new Set<string>();
+    for (const acc of accounts) {
+      const instId = String(acc?.instanceId || '').trim();
+      if (!instId) continue;
+      if (seenInstanceIds.has(instId)) {
+        throw new Error(`DUPLICATE_INSTANCE:${instId}`);
+      }
+      seenInstanceIds.add(instId);
     }
-    seenInstanceIds.add(instId);
   }
-  const tgIntervalRaw = Number(tg.interval);
-  const tgInterval = Number.isFinite(tgIntervalRaw) && tgIntervalRaw >= 0 ? Math.floor(tgIntervalRaw) : 60;
-  const tgMaxCountRaw = Number(tg.max_count);
-  const tgMaxCount = Number.isFinite(tgMaxCountRaw) && tgMaxCountRaw >= 0 ? Math.floor(tgMaxCountRaw) : 50;
 
-  const nextSettings: Record<string, string> = {
-    admin_password: String(data.admin_password || ''),
-    traffic_threshold: String(data.traffic_threshold ?? 95),
-    enable_schedule_email: data.enable_schedule_email ? '1' : '0',
-    shutdown_mode: String(data.shutdown_mode || 'KeepCharging'),
-    threshold_action: String(data.threshold_action || 'stop_and_notify'),
-    keep_alive: data.keep_alive ? '1' : '0',
-    api_interval: String(data.api_interval ?? 600),
-    enable_billing: data.enable_billing ? '1' : '0',
+  const nextSettings: Record<string, string> = {};
+  if (saveGlobal) {
+    Object.assign(nextSettings, {
+      admin_password: String(data.admin_password || ''),
+      traffic_threshold: String(data.traffic_threshold ?? 95),
+      enable_schedule_email: data.enable_schedule_email ? '1' : '0',
+      shutdown_mode: String(data.shutdown_mode || 'KeepCharging'),
+      threshold_action: String(data.threshold_action || 'stop_and_notify'),
+      keep_alive: data.keep_alive ? '1' : '0',
+      api_interval: String(data.api_interval ?? 600),
+      enable_billing: data.enable_billing ? '1' : '0',
+    });
+  }
 
-    notify_email_enabled: N.email_enabled ? '1' : '0',
-    notify_email: String(N.email || ''),
-    notify_host: String(N.host || ''),
-    notify_port: String(N.port ?? 465),
-    notify_username: String(N.username || ''),
-    notify_password: String(N.password || ''),
-    notify_secure: String(N.secure || 'ssl'),
+  if (saveNotification) {
+    const tgIntervalRaw = Number(tg.interval);
+    const tgInterval = Number.isFinite(tgIntervalRaw) && tgIntervalRaw >= 0 ? Math.floor(tgIntervalRaw) : 60;
+    const tgMaxCountRaw = Number(tg.max_count);
+    const tgMaxCount = Number.isFinite(tgMaxCountRaw) && tgMaxCountRaw >= 0 ? Math.floor(tgMaxCountRaw) : 50;
 
-    notify_tg_enabled: tg.enabled ? '1' : '0',
-    notify_tg_token: String(tg.token || ''),
-    notify_tg_chat_id: String(tg.chat_id || ''),
-    notify_tg_interval: String(tgInterval),
-    notify_tg_max_count: String(tgMaxCount),
-    notify_tg_proxy_type: String(tg.proxy_type || 'none'),
-    notify_tg_proxy_url: String(tg.proxy_url || ''),
-    notify_tg_proxy_ip: String(tg.proxy_ip || ''),
-    notify_tg_proxy_port: String(tg.proxy_port || ''),
-    notify_tg_proxy_user: String(tg.proxy_user || ''),
-    notify_tg_proxy_pass: String(tg.proxy_pass || ''),
+    Object.assign(nextSettings, {
+      notify_email_enabled: N.email_enabled ? '1' : '0',
+      notify_email: String(N.email || ''),
+      notify_host: String(N.host || ''),
+      notify_port: String(N.port ?? 465),
+      notify_username: String(N.username || ''),
+      notify_password: String(N.password || ''),
+      notify_secure: String(N.secure || 'ssl'),
 
-    notify_wh_enabled: wh.enabled ? '1' : '0',
-    notify_wh_url: String(wh.url || ''),
-    notify_wh_method: String(wh.method || 'GET'),
-    notify_wh_request_type: String(wh.request_type || 'JSON'),
-    notify_wh_headers: String(wh.headers || ''),
-    notify_wh_body: String(wh.body || ''),
-  };
+      notify_tg_enabled: tg.enabled ? '1' : '0',
+      notify_tg_token: String(tg.token || ''),
+      notify_tg_chat_id: String(tg.chat_id || ''),
+      notify_tg_interval: String(tgInterval),
+      notify_tg_max_count: String(tgMaxCount),
+      notify_tg_proxy_type: String(tg.proxy_type || 'none'),
+      notify_tg_proxy_url: String(tg.proxy_url || ''),
+      notify_tg_proxy_ip: String(tg.proxy_ip || ''),
+      notify_tg_proxy_port: String(tg.proxy_port || ''),
+      notify_tg_proxy_user: String(tg.proxy_user || ''),
+      notify_tg_proxy_pass: String(tg.proxy_pass || ''),
+
+      notify_wh_enabled: wh.enabled ? '1' : '0',
+      notify_wh_url: String(wh.url || ''),
+      notify_wh_method: String(wh.method || 'GET'),
+      notify_wh_request_type: String(wh.request_type || 'JSON'),
+      notify_wh_headers: String(wh.headers || ''),
+      notify_wh_body: String(wh.body || ''),
+    });
+  }
 
   // 并行读取现有配置与账号，仅写入变更的 settings 并合并为单次 D1 batch
   const [existingSettings, existingAccounts] = await Promise.all([
-    store.getAllSettings(),
-    store.getAccounts(),
+    saveGlobal || saveNotification ? store.getAllSettings() : Promise.resolve({} as Record<string, string>),
+    saveAccounts ? store.getAccounts() : Promise.resolve([]),
   ]);
 
   const stmts: Prepared[] = [];
@@ -508,18 +528,24 @@ async function saveConfig(store: Store, data: any): Promise<{ passwordChanged: b
     }
   }
 
-  const accountStmts = store.buildSyncAccountStmts(existingAccounts, accounts);
-  stmts.push(...accountStmts);
+  if (saveAccounts) {
+    const accountStmts = store.buildSyncAccountStmts(existingAccounts, accounts);
+    stmts.push(...accountStmts);
+  }
 
   // 在动作日志中记录本次保存操作
-  stmts.push(
-    store.buildAddLogStmt(
-      'info',
-      `保存所有配置：共 ${accounts.length} 个账号，更新 ${changedSettingsCount} 项系统设置`,
-    ),
-  );
+  const logMsg =
+    scope === 'global'
+      ? `保存全局设置：更新 ${changedSettingsCount} 项`
+      : scope === 'notification'
+        ? `保存通知配置：更新 ${changedSettingsCount} 项`
+        : scope === 'accounts'
+          ? `保存实例配置：共 ${accounts.length} 个账号`
+          : `保存所有配置：共 ${accounts.length} 个账号，更新 ${changedSettingsCount} 项系统设置`;
+  stmts.push(store.buildAddLogStmt('info', logMsg));
 
   const passwordChanged =
+    saveGlobal &&
     Boolean(existingSettings['admin_password']) &&
     existingSettings['admin_password'] !== nextSettings['admin_password'];
 

@@ -38,6 +38,25 @@
             }
         }
 
+        .card-save-btn {
+            color: #9ca3af;
+            border: 1px solid transparent;
+            border-radius: 0.5rem;
+            padding: 0.125rem 0.5rem;
+            transition: all 0.2s;
+        }
+
+        .card-save-btn:hover:not(:disabled) {
+            color: #1C1C1E;
+            border-color: #d1d5db;
+            background: rgba(255, 255, 255, 0.7);
+        }
+
+        .card-save-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
         .glass-panel {
             background: rgba(255, 255, 255, 0.65);
             backdrop-filter: blur(40px);
@@ -935,7 +954,11 @@
 
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start admin-top-grid">
                 <div class="glass-panel rounded-[32px] p-6 overflow-visible z-20">
-                        <h3 class="text-sm font-bold uppercase tracking-widest text-gray-400 mb-4">全局设置</h3>
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-sm font-bold uppercase tracking-widest text-gray-400">全局设置</h3>
+                            <button @click="saveConfig('global')" :disabled="savingGlobal"
+                                class="text-xs font-medium card-save-btn">{{ savingGlobal ? '保存中...' : '保存' }}</button>
+                        </div>
                         <div class="space-y-4">
                             <div class="space-y-1">
                                 <label class="text-xs font-medium text-gray-500 ml-2">管理员密码</label>
@@ -1087,7 +1110,11 @@
                     </div>
 
                     <div class="glass-panel rounded-[32px] p-6 z-10 flex flex-col">
-                        <h3 class="text-sm font-bold uppercase tracking-widest text-gray-400 mb-4">通知配置</h3>
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-sm font-bold uppercase tracking-widest text-gray-400">通知配置</h3>
+                            <button @click="saveConfig('notification')" :disabled="savingNotification"
+                                class="text-xs font-medium card-save-btn">{{ savingNotification ? '保存中...' : '保存' }}</button>
+                        </div>
 
                         <!-- Tabs -->
                         <div class="flex bg-gray-100/80 p-1 rounded-xl mb-4 overflow-x-auto no-scrollbar">
@@ -1466,7 +1493,7 @@
                                 </svg>
                                 导入所有配置
                             </button>
-                            <button @click="saveConfig" :disabled="savingConfig"
+                            <button @click="saveConfig('accounts')" :disabled="savingConfig"
                                 class="tap-effect modal-nav-btn">
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink: 0;">
                                     <path d="M19 21H5C3.89543 21 3 20.1046 3 19V5C3 3.89543 3.89543 3 5 3H16L21 8V19C21 20.1046 20.1046 21 19 21Z" fill="#A7F3D0" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -1877,6 +1904,8 @@
                 const passwordInput = ref('');
                 const sendingEmail = ref(false);
                 const savingConfig = ref(false);
+                const savingGlobal = ref(false);
+                const savingNotification = ref(false);
                 const showInstanceModal = ref(false);
                 const savingAccountMap = ref({});
                 const expandedAccountMap = ref({});
@@ -2515,17 +2544,76 @@
                     toast.value.visible = false;
                 };
 
-                const saveConfig = async () => {
-                    if (!config.value || savingConfig.value) return;
-                    (config.value.Accounts || []).forEach(fillDefaultRemark);
-                    savingConfig.value = true;
+                const saveConfig = async (scope = 'all') => {
+                    if (!config.value) return;
+                    const normalizedScope = (scope === 'global' || scope === 'notification' || scope === 'accounts') ? scope : 'all';
+                    const loadingRef = normalizedScope === 'global'
+                        ? savingGlobal
+                        : normalizedScope === 'notification'
+                            ? savingNotification
+                            : savingConfig;
+                    if (loadingRef.value) return;
+
+                    let payload;
+                    if (normalizedScope === 'global') {
+                        payload = {
+                            scope: 'global',
+                            admin_password: config.value.admin_password,
+                            traffic_threshold: config.value.traffic_threshold,
+                            enable_schedule_email: config.value.enable_schedule_email,
+                            shutdown_mode: config.value.shutdown_mode,
+                            threshold_action: config.value.threshold_action,
+                            keep_alive: config.value.keep_alive,
+                            api_interval: config.value.api_interval,
+                            enable_billing: config.value.enable_billing
+                        };
+                    } else if (normalizedScope === 'notification') {
+                        payload = {
+                            scope: 'notification',
+                            Notification: config.value.Notification
+                        };
+                    } else if (normalizedScope === 'accounts') {
+                        (config.value.Accounts || []).forEach(fillDefaultRemark);
+                        payload = {
+                            scope: 'accounts',
+                            Accounts: config.value.Accounts
+                        };
+                    } else {
+                        (config.value.Accounts || []).forEach(fillDefaultRemark);
+                        payload = {
+                            ...config.value,
+                            scope: 'all'
+                        };
+                    }
+
+                    const successMessages = {
+                        global: '全局设置已保存',
+                        notification: '通知配置已保存',
+                        accounts: '实例配置已保存',
+                        all: '配置已保存'
+                    };
+
+                    loadingRef.value = true;
                     try {
-                        const res = await fetch('?action=save_config', { method: 'POST', body: JSON.stringify(config.value) });
+                        const res = await fetch('?action=save_config', { method: 'POST', body: JSON.stringify(payload) });
                         const data = await res.json();
                         if (data.success) {
-                            showToast('配置已保存', 'success', 10000);
-                            fetchConfig();
-                            fetchData();
+                            showToast(successMessages[normalizedScope], 'success', 10000);
+                            if (normalizedScope === 'all') {
+                                fetchConfig();
+                                fetchData();
+                            } else if (normalizedScope === 'global') {
+                                fetchData();
+                            } else if (normalizedScope === 'accounts') {
+                                try {
+                                    const cfgRes = await fetch('?action=get_config');
+                                    const cfgData = await cfgRes.json();
+                                    if (cfgData && Array.isArray(cfgData.Accounts)) {
+                                        config.value.Accounts = cfgData.Accounts;
+                                    }
+                                } catch (_) { /* ignore */ }
+                                fetchData();
+                            }
                             fetchLogs();
                         } else {
                             showToast(data.message || '保存失败', 'error', 10000);
@@ -2533,7 +2621,7 @@
                     } catch (e) {
                         showToast('保存请求失败', 'error', 10000);
                     } finally {
-                        savingConfig.value = false;
+                        loadingRef.value = false;
                     }
                 };
 
@@ -3192,7 +3280,7 @@
                     draggingRowIdx, dragOverRowIdx, dragArmedRowIdx, armRowDrag, disarmRowDrag, onRowDragStart, onRowDragOver, onRowDragLeave, onRowDragEnd, onRowDrop,
                     toggleInstance, instanceActionConfirmTarget, executingInstanceAction, cancelInstanceAction, confirmInstanceAction,
                     confirmDialogState, confirmDialogBusy, cancelConfirmDialog, acceptConfirmDialog,
-                    toggleAdmin, performLogin, saveConfig, savingConfig, showInstanceModal, openInstanceModal, closeInstanceModal, saveSingleAccount, savingAccountMap, expandedAccountMap, isAccountExpanded, toggleAccountExpand, isAllAccountsExpanded, toggleAllAccountsExpand, refreshingInstanceTable, refreshInstanceTable, showPasteModal, pasteYamlText, closePasteModal, confirmPasteImport, deleteConfirmTarget, removingAccount, cancelDeleteAccount, confirmDeleteAccount, maskAccessKey, maskedIpMap, formatCardIp, toggleIpVisibility, copyPublicIp, formatScheduleSummary, getRegionName, editingTargetId, toast, hideToast, sendTestEmail, sendingEmail, addAccount, removeAccount, exportAllAccounts, triggerImportAllAccounts, exportSingleAccount, triggerImportSingleAccount, getInstanceStatusColor, performSetup, refreshSingle, fetchLogs,
+                    toggleAdmin, performLogin, saveConfig, savingConfig, savingGlobal, savingNotification, showInstanceModal, openInstanceModal, closeInstanceModal, saveSingleAccount, savingAccountMap, expandedAccountMap, isAccountExpanded, toggleAccountExpand, isAllAccountsExpanded, toggleAllAccountsExpand, refreshingInstanceTable, refreshInstanceTable, showPasteModal, pasteYamlText, closePasteModal, confirmPasteImport, deleteConfirmTarget, removingAccount, cancelDeleteAccount, confirmDeleteAccount, maskAccessKey, maskedIpMap, formatCardIp, toggleIpVisibility, copyPublicIp, formatScheduleSummary, getRegionName, editingTargetId, toast, hideToast, sendTestEmail, sendingEmail, addAccount, removeAccount, exportAllAccounts, triggerImportAllAccounts, exportSingleAccount, triggerImportSingleAccount, getInstanceStatusColor, performSetup, refreshSingle, fetchLogs,
                     currentLogTab, clearLogs, logAutoRefresh,
                     currentNotifyTab, testingTelegram, testingWebhook, sendTestTelegram, sendTestWebhook
                 };
