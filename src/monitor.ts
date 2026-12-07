@@ -307,38 +307,56 @@ export class Monitor {
   }
 
   /** 前端状态卡片 — 对应 getStatusForFrontend */
-  async getStatusForFrontend(isAdmin = false): Promise<any> {
-    const settings = await this.store.getAllSettings();
+  async getStatusForFrontend(
+    isAdmin = false,
+    options: { cacheOnly?: boolean; logBackfill?: boolean } = {},
+  ): Promise<any> {
+    const cacheOnly = Boolean(options.cacheOnly);
+    const [settings, accounts, systemLastRun] = await Promise.all([
+      this.store.getAllSettings(),
+      this.store.getAccounts(),
+      this.store.getLastRunTime(),
+    ]);
     const threshold = parseInt(settings['traffic_threshold'] || '95', 10) || 95;
     const userInterval = parseInt(settings['api_interval'] || '600', 10) || 600;
     const billingEnabled = settings['enable_billing'] === '1';
     const currentTime = Math.floor(Date.now() / 1000);
-    const accounts = await this.store.getAccounts();
     const billingCycle = shanghaiMonth();
 
-    const data = [];
-    for (const account of accounts) {
+    if (options.logBackfill && !cacheOnly && accounts.length > 0) {
+      await this.store.addLog('info', `后台静默刷新：请求最新实例数据（共 ${accounts.length} 个实例）`);
+    }
+
+    const data = await mapWithConcurrency(accounts, 5, async (account) => {
       const lastUpdate = account.updated_at || 0;
-      let cachedStatus = account.instance_status || 'Unknown';
+      const cachedStatus = account.instance_status || 'Unknown';
       const isTransient = TRANSIENT_STATES.includes(cachedStatus);
       const checkInterval = isTransient ? 60 : userInterval;
+      const trafficStale = currentTime - lastUpdate > checkInterval;
+
       let traffic = account.traffic_used;
       let status = cachedStatus;
       let publicIp = account.public_ip || '';
-      let newUpdateTime = currentTime;
+      let newUpdateTime = lastUpdate > 0 ? lastUpdate : currentTime;
 
-      if (currentTime - lastUpdate > checkInterval) {
-        const newTraffic = await this.safeGetTraffic(account);
-        let info = await this.safeGetInstanceInfo(account);
+      if (!cacheOnly && trafficStale) {
+        const [newTraffic, initialInfo] = await Promise.all([
+          this.safeGetTraffic(account),
+          this.safeGetInstanceInfo(account),
+        ]);
+        let info = initialInfo;
         if (info.status === 'Unknown') {
           await new Promise((r) => setTimeout(r, 500));
           info = await this.safeGetInstanceInfo(account);
         }
         const newStatus = info.status;
+        newUpdateTime = currentTime;
         if (newTraffic >= 0) {
           traffic = newTraffic;
-          await this.store.addHourlyStat(account.id, traffic);
-          await this.store.addDailyStat(account.id, traffic);
+          await Promise.all([
+            this.store.addHourlyStat(account.id, traffic),
+            this.store.addDailyStat(account.id, traffic),
+          ]);
         } else {
           newUpdateTime = lastUpdate;
         }
@@ -363,7 +381,7 @@ export class Monitor {
         rate95: usagePercent >= threshold,
         threshold,
         instanceStatus: status,
-        lastUpdated: fmtTime(lastUpdate > 0 ? lastUpdate : currentTime),
+        lastUpdated: fmtTime(cacheOnly ? (lastUpdate > 0 ? lastUpdate : currentTime) : (newUpdateTime > 0 ? newUpdateTime : currentTime)),
         remark: account.remark || '',
       };
 
@@ -371,13 +389,22 @@ export class Monitor {
         item.publicIp = publicIp;
       }
 
+      let billingStale = false;
       if (billingEnabled) {
-        item.cost = await this.safeGetBillingInfo(account, billingCycle);
+        const billingResult = await this.safeGetBillingInfo(account, billingCycle, cacheOnly);
+        item.cost = billingResult.cost;
+        billingStale = billingResult.stale;
       }
-      data.push(item);
-    }
 
-    return { data, system_last_run: await this.store.getLastRunTime() };
+      item.stale = cacheOnly ? (trafficStale || billingStale) : false;
+      return item;
+    });
+
+    return {
+      data,
+      system_last_run: systemLastRun,
+      has_stale: data.some((d) => Boolean(d.stale)),
+    };
   }
 
   /** 当实例从非运行状态恢复为 Running 时重置 TG 连续告警计数 */
@@ -507,7 +534,11 @@ export class Monitor {
   }
 
   /** 费用信息（带缓存）— 对应 safeGetBillingInfo */
-  private async safeGetBillingInfo(account: Account, billingCycle: string): Promise<any> {
+  private async safeGetBillingInfo(
+    account: Account,
+    billingCycle: string,
+    cacheOnly = false,
+  ): Promise<{ cost: any; stale: boolean }> {
     const costInfo: any = {
       enabled: true,
       monthly_cost: null,
@@ -517,11 +548,30 @@ export class Monitor {
       error: null,
     };
 
-    const balanceCache = await this.store.getBillingCache(account.id, 'balance', '', 21600);
-    if (balanceCache) {
-      costInfo.balance = balanceCache.AvailableAmount;
-      costInfo.currency = balanceCache.Currency || 'CNY';
-    } else {
+    const [balanceEntry, billEntry] = await Promise.all([
+      this.store.getBillingCacheEntry(account.id, 'balance', '', 21600),
+      account.instance_id
+        ? this.store.getBillingCacheEntry(account.id, 'instance_bill', billingCycle, 21600)
+        : Promise.resolve(null),
+    ]);
+
+    let balanceStale = false;
+    let billStale = false;
+
+    const loadBalance = async () => {
+      if (balanceEntry && !balanceEntry.stale) {
+        costInfo.balance = balanceEntry.data.AvailableAmount;
+        costInfo.currency = balanceEntry.data.Currency || 'CNY';
+        return;
+      }
+      if (cacheOnly) {
+        balanceStale = true;
+        if (balanceEntry) {
+          costInfo.balance = balanceEntry.data.AvailableAmount;
+          costInfo.currency = balanceEntry.data.Currency || 'CNY';
+        }
+        return;
+      }
       try {
         const balance = await this.client.getAccountBalance(account);
         costInfo.balance = balance.AvailableAmount;
@@ -530,24 +580,56 @@ export class Monitor {
       } catch {
         costInfo.error = '余额查询失败';
       }
-    }
+    };
 
-    if (account.instance_id) {
-      const billCache = await this.store.getBillingCache(account.id, 'instance_bill', billingCycle, 21600);
-      if (billCache) {
-        costInfo.monthly_cost = billCache.TotalCost;
-      } else {
-        try {
-          const bill = await this.client.getInstanceBill(account, billingCycle);
-          costInfo.monthly_cost = bill.TotalCost;
-          await this.store.setBillingCache(account.id, 'instance_bill', billingCycle, bill);
-        } catch {
-          costInfo.error = costInfo.error ? 'BSS权限不足' : '账单查询失败';
-        }
+    const loadBill = async () => {
+      if (!account.instance_id) return;
+      if (billEntry && !billEntry.stale) {
+        costInfo.monthly_cost = billEntry.data.TotalCost;
+        return;
       }
-    }
+      if (cacheOnly) {
+        billStale = true;
+        if (billEntry) {
+          costInfo.monthly_cost = billEntry.data.TotalCost;
+        }
+        return;
+      }
+      try {
+        const bill = await this.client.getInstanceBill(account, billingCycle);
+        costInfo.monthly_cost = bill.TotalCost;
+        await this.store.setBillingCache(account.id, 'instance_bill', billingCycle, bill);
+      } catch {
+        costInfo.error = costInfo.error ? 'BSS权限不足' : '账单查询失败';
+      }
+    };
 
-    costInfo.last_updated = fmtTime(Math.floor(Date.now() / 1000));
-    return costInfo;
+    await Promise.all([loadBalance(), loadBill()]);
+
+    const latestCachedTs = Math.max(balanceEntry?.updatedAt || 0, billEntry?.updatedAt || 0);
+    costInfo.last_updated = fmtTime(cacheOnly && latestCachedTs > 0 ? latestCachedTs : Math.floor(Date.now() / 1000));
+    return { cost: costInfo, stale: balanceStale || billStale };
   }
+}
+
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  limit: number,
+  worker: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  if (items.length === 0) return [];
+  const results = new Array<R>(items.length);
+  const workerCount = Math.min(Math.max(1, Math.floor(limit)), items.length);
+  let nextIndex = 0;
+
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (true) {
+        const idx = nextIndex++;
+        if (idx >= items.length) break;
+        results[idx] = await worker(items[idx], idx);
+      }
+    }),
+  );
+  return results;
 }

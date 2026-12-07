@@ -473,18 +473,32 @@ export class Store {
       .run();
   }
 
-  async getBillingCache(accountId: number, cacheType: string, billingCycle: string, maxAge = 21600): Promise<any | null> {
+  async getBillingCacheEntry(
+    accountId: number,
+    cacheType: string,
+    billingCycle: string,
+    maxAge = 21600,
+  ): Promise<{ data: any; stale: boolean; updatedAt: number } | null> {
     const row = await this.db
       .prepare('SELECT data, updated_at FROM billing_cache WHERE account_id=? AND cache_type=? AND billing_cycle=? LIMIT 1')
       .bind(accountId, cacheType, billingCycle)
       .first<{ data: string; updated_at: number }>();
     if (!row) return null;
-    if (now() - Number(row.updated_at) > maxAge) return null;
     try {
-      return JSON.parse(row.data);
+      const updatedAt = Number(row.updated_at) || 0;
+      return {
+        data: JSON.parse(row.data),
+        stale: now() - updatedAt > maxAge,
+        updatedAt,
+      };
     } catch {
       return null;
     }
+  }
+
+  async getBillingCache(accountId: number, cacheType: string, billingCycle: string, maxAge = 21600): Promise<any | null> {
+    const entry = await this.getBillingCacheEntry(accountId, cacheType, billingCycle, maxAge);
+    return entry && !entry.stale ? entry.data : null;
   }
 
   async pruneBillingCache(): Promise<void> {

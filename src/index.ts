@@ -163,9 +163,37 @@ export default {
         return json({ logged_in: await auth.verify(cookie, sessionVersion) });
       }
 
+      if (action === 'bootstrap') {
+        try {
+          const settings = await store.getAllSettings();
+          const initialized = store.isInitialized(settings);
+          if (!initialized) {
+            return json({ initialized: false, logged_in: false });
+          }
+          const isAdmin = await auth.verify(getCookie(request, COOKIE_NAME), sessionVersion);
+          const [status, config] = await Promise.all([
+            monitor.getStatusForFrontend(isAdmin, { cacheOnly: true }),
+            isAdmin ? getConfigForFrontend(store) : Promise.resolve(null),
+          ]);
+          return json({ initialized: true, logged_in: isAdmin, status, config });
+        } catch (e: any) {
+          return json(
+            {
+              error:
+                '数据库连接失败: ' +
+                (e?.message || e) +
+                ' (请确认 D1 数据库已创建且 wrangler.toml 的 database_id 已正确填写)',
+            },
+            500,
+          );
+        }
+      }
+
       if (action === 'get_status') {
         const isAdmin = await auth.verify(getCookie(request, COOKIE_NAME), sessionVersion);
-        return json(await monitor.getStatusForFrontend(isAdmin));
+        const cacheOnly = url.searchParams.get('cache_only') === '1';
+        const logBackfill = url.searchParams.get('bg') === '1';
+        return json(await monitor.getStatusForFrontend(isAdmin, { cacheOnly, logBackfill }));
       }
 
       // ---- 需鉴权接口 ----

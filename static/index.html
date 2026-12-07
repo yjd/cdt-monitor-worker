@@ -644,6 +644,8 @@
                                 :title="isAdmin && statusData.length > 1 ? '按住拖动调整顺序' : ''"
                                 class="px-2 py-1 bg-gray-100/60 rounded-lg text-[10px] font-bold tracking-wider text-gray-500 uppercase border border-white/50 whitespace-nowrap shrink-0">{{
                                 item.regionName }}</span>
+                            <span v-if="cardSyncState === 'fetching'" class="text-[11px] font-medium whitespace-nowrap" style="color: #16a34a;">请求新数据</span>
+                            <span v-else-if="cardSyncState === 'updated'" class="text-[11px] font-medium whitespace-nowrap" style="color: #16a34a;">数据已更新</span>
                         </div>
 
                         <div class="flex items-center justify-end shrink-0 ml-auto" style="gap: 2px;">
@@ -1929,6 +1931,7 @@
                 const loadingCheckInit = ref(true);
                 const regionSearchFocus = ref(-1);
                 const refreshingMap = ref({});
+                const cardSyncState = ref('');
                 const isOperatingMap = ref({}); // 用于追踪每个实例的操作状态（防止重复点击）
                 const draggingCardId = ref(null);
                 const dragOverCardId = ref(null);
@@ -2006,10 +2009,42 @@
                     Accounts: []
                 });
 
+                const applyStatusResponse = (json) => {
+                    if (!json) return;
+                    if (json.error) {
+                        criticalError.value = json.error;
+                    } else {
+                        statusData.value = json.data || [];
+                        if (json.system_last_run) {
+                            const now = Math.floor(Date.now() / 1000);
+                            const diff = now - json.system_last_run;
+                            cronWarning.value = diff > 180;
+                        } else if (statusData.value.length > 0) {
+                            cronWarning.value = true;
+                        }
+                    }
+                };
+
+                const refreshStaleInBackground = async () => {
+                    cardSyncState.value = 'fetching';
+                    try {
+                        const res = await fetch('?action=get_status&bg=1');
+                        const json = await res.json();
+                        applyStatusResponse(json);
+                        cardSyncState.value = 'updated';
+                        if (isAdmin.value) fetchLogs();
+                    } catch (e) {
+                        console.error('Background refresh failed', e);
+                        cardSyncState.value = '';
+                    }
+                };
+
                 const checkInitStatus = async () => {
                     loadingCheckInit.value = true;
+                    checkingLogin.value = true;
+                    fetchVersion();
                     try {
-                        const res = await fetch('?action=check_init');
+                        const res = await fetch('?action=bootstrap');
                         const data = await res.json();
 
                         if (data.error) {
@@ -2021,7 +2056,24 @@
                         initialized.value = data.initialized;
 
                         if (data.initialized) {
-                            checkLoginStatus();
+                            isAdmin.value = Boolean(data.logged_in);
+                            if (data.logged_in) {
+                                if (data.config) {
+                                    config.value = normalizeConfigData(data.config);
+                                } else {
+                                    fetchConfig();
+                                }
+                                startLogPolling();
+                            }
+                            if (data.status) {
+                                applyStatusResponse(data.status);
+                                loading.value = false;
+                                if (data.status.has_stale) {
+                                    refreshStaleInBackground();
+                                }
+                            } else {
+                                fetchData();
+                            }
                         } else {
                             loading.value = false;
                         }
@@ -2031,6 +2083,7 @@
                         loading.value = false;
                     } finally {
                         loadingCheckInit.value = false;
+                        checkingLogin.value = false;
                     }
                 };
 
@@ -2108,19 +2161,7 @@
                     try {
                         const res = await fetch('?action=get_status');
                         const json = await res.json();
-
-                        if (json.error) {
-                            criticalError.value = json.error;
-                        } else {
-                            statusData.value = json.data || [];
-                            if (json.system_last_run) {
-                                const now = Math.floor(Date.now() / 1000);
-                                const diff = now - json.system_last_run;
-                                cronWarning.value = diff > 180;
-                            } else {
-                                if (statusData.value.length > 0) cronWarning.value = true;
-                            }
-                        }
+                        applyStatusResponse(json);
                     } catch (e) {
                         console.error(e);
                         statusData.value = [];
@@ -2480,48 +2521,51 @@
                     }
                 };
 
+                const normalizeConfigData = (data) => {
+                    if (!data.Accounts) data.Accounts = [];
+                    data.Accounts.forEach(acc => {
+                        if (!acc.schedule) acc.schedule = { enabled: false, startTime: '', stopTime: '' };
+                        if (typeof acc.maxTraffic === 'undefined') acc.maxTraffic = 200;
+                        if (typeof acc.remark === 'undefined') acc.remark = '';
+                        if (typeof acc.siteType === 'undefined') acc.siteType = 'china';
+                    });
+
+                    if (!data.Notification) {
+                        data.Notification = {
+                            email_enabled: false, email: '', host: '', port: 465, secure: 'ssl', username: '', password: '',
+                            telegram: { enabled: false, token: '', chat_id: '', interval: 60, max_count: 50, proxy_type: 'none', proxy_url: '', proxy_ip: '', proxy_port: '', proxy_user: '', proxy_pass: '' },
+                            webhook: { enabled: false, url: '', method: 'GET' }
+                        };
+                    } else {
+                        if (typeof data.Notification.email_enabled === 'undefined') data.Notification.email_enabled = false;
+                        if (!data.Notification.telegram) {
+                            data.Notification.telegram = { enabled: false, token: '', chat_id: '', interval: 60, max_count: 50, proxy_type: 'none', proxy_url: '', proxy_ip: '', proxy_port: '', proxy_user: '', proxy_pass: '' };
+                        } else {
+                            if (typeof data.Notification.telegram.interval === 'undefined' || data.Notification.telegram.interval === null || data.Notification.telegram.interval === '') {
+                                data.Notification.telegram.interval = 60;
+                            }
+                            if (typeof data.Notification.telegram.max_count === 'undefined' || data.Notification.telegram.max_count === null || data.Notification.telegram.max_count === '') {
+                                data.Notification.telegram.max_count = 50;
+                            }
+                        }
+                        if (!data.Notification.webhook) {
+                            data.Notification.webhook = { enabled: false, url: '', method: 'GET', request_type: 'JSON', headers: '', body: '' };
+                        } else {
+                            if (!data.Notification.webhook.request_type) data.Notification.webhook.request_type = 'JSON';
+                            if (typeof data.Notification.webhook.headers === 'undefined') data.Notification.webhook.headers = '';
+                            if (typeof data.Notification.webhook.body === 'undefined') data.Notification.webhook.body = '';
+                        }
+                    }
+
+                    if (typeof data.enable_billing === 'undefined') data.enable_billing = false;
+                    return data;
+                };
+
                 const fetchConfig = async () => {
                     try {
                         const res = await fetch('?action=get_config');
                         const data = await res.json();
-                        if (!data.Accounts) data.Accounts = [];
-                        data.Accounts.forEach(acc => {
-                            if (!acc.schedule) acc.schedule = { enabled: false, startTime: '', stopTime: '' };
-                            if (typeof acc.maxTraffic === 'undefined') acc.maxTraffic = 200;
-                            if (typeof acc.remark === 'undefined') acc.remark = '';
-                            if (typeof acc.siteType === 'undefined') acc.siteType = 'china';
-                        });
-
-                        if (!data.Notification) {
-                            data.Notification = {
-                                email_enabled: false, email: '', host: '', port: 465, secure: 'ssl', username: '', password: '',
-                                telegram: { enabled: false, token: '', chat_id: '', interval: 60, max_count: 50, proxy_type: 'none', proxy_url: '', proxy_ip: '', proxy_port: '', proxy_user: '', proxy_pass: '' },
-                                webhook: { enabled: false, url: '', method: 'GET' }
-                            };
-                        } else {
-                            if (typeof data.Notification.email_enabled === 'undefined') data.Notification.email_enabled = false;
-                            if (!data.Notification.telegram) {
-                                data.Notification.telegram = { enabled: false, token: '', chat_id: '', interval: 60, proxy_type: 'none', proxy_url: '', proxy_ip: '', proxy_port: '', proxy_user: '', proxy_pass: '' };
-                            } else {
-                                if (typeof data.Notification.telegram.interval === 'undefined' || data.Notification.telegram.interval === null || data.Notification.telegram.interval === '') {
-                                    data.Notification.telegram.interval = 60;
-                                }
-                                if (typeof data.Notification.telegram.max_count === 'undefined' || data.Notification.telegram.max_count === null || data.Notification.telegram.max_count === '') {
-                                    data.Notification.telegram.max_count = 50;
-                                }
-                            }
-                            if (!data.Notification.webhook) {
-                                data.Notification.webhook = { enabled: false, url: '', method: 'GET', request_type: 'JSON', headers: '', body: '' };
-                            } else {
-                                if (!data.Notification.webhook.request_type) data.Notification.webhook.request_type = 'JSON';
-                                if (typeof data.Notification.webhook.headers === 'undefined') data.Notification.webhook.headers = '';
-                                if (typeof data.Notification.webhook.body === 'undefined') data.Notification.webhook.body = '';
-                            }
-                        }
-
-                        if (typeof data.enable_billing === 'undefined') data.enable_billing = false;
-
-                        config.value = data;
+                        config.value = normalizeConfigData(data);
                     } catch (e) { console.error(e); }
                 };
 
@@ -3273,7 +3317,7 @@
 
                 return {
                     statusData, loading, isAdmin, checkingLogin, appVersion, showLoginModal, passwordInput, config, initialized, loadingCheckInit, setupData, criticalError,
-                    regionSearchFocus, aliyunRegions, refreshingMap, systemLogs, cronWarning,
+                    regionSearchFocus, aliyunRegions, refreshingMap, cardSyncState, systemLogs, cronWarning,
                     showChartModal, chartLoading, chartMode, currentChartAccount, openChart, closeChart, switchChartMode, isChartEmpty,
                     isOperatingMap, draggingCardId, dragOverCardId, dragArmedCardId,
                     armCardDrag, disarmCardDrag, onCardDragStart, onCardDragOver, onCardDragLeave, onCardDrop, onCardDragEnd,
